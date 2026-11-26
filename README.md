@@ -10,7 +10,8 @@ config/odoo.conf     configurarea Odoo locală
 addons/              modulele noastre (aici se lucrează)
   switch_digital_base/   modul de test: meniul „Switch Digital → Note”
 addons-oca/          module OCA descărcate (nu se urcă în git)
-docs/                specificații pe client (vezi spec-template.md)
+docs/                specificații pe client (vezi spec-template.md) și ghiduri de publicare
+scripts/             scripturi de configurare rulate cu `odoo shell` (ex. setup_site_crm.py)
 CLAUDE.md            regulile pentru Claude Code
 ```
 
