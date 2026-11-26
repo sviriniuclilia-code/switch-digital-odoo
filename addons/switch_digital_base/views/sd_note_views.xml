@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="sd_note_view_list" model="ir.ui.view">
+        <field name="name">sd.note.list</field>
+        <field name="model">sd.note</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="name"/>
+                <field name="state"/>
+                <field name="char_count"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="sd_note_view_form" model="ir.ui.view">
+        <field name="name">sd.note.form</field>
+        <field name="model">sd.note</field>
+        <field name="arch" type="xml">
+            <form>
+                <header>
+                    <button name="action_mark_done" type="object" string="Marchează finalizat"
+                            class="btn-primary" invisible="state == 'done'"/>
+                    <field name="state" widget="statusbar"/>
+                </header>
+                <sheet>
+                    <group>
+                        <field name="name"/>
+                        <field name="description"/>
+                        <field name="char_count"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="sd_note_action" model="ir.actions.act_window">
+        <field name="name">Note</field>
+        <field name="res_model">sd.note</field>
+        <field name="view_mode">list,form</field>
+    </record>
+
+    <menuitem id="sd_menu_root" name="Switch Digital" sequence="90"/>
+    <menuitem id="sd_note_menu" name="Note" parent="sd_menu_root" action="sd_note_action" sequence="10"/>
+</odoo>

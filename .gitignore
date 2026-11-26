@@ -1,0 +1,11 @@
+.env
+__pycache__/
+*.pyc
+*.pyo
+.DS_Store
+.vscode/
+.idea/
+*.log
+# OCA: modulele se descarcă separat (vezi README), nu se urcă în repo
+addons-oca/*
+!addons-oca/.gitkeep

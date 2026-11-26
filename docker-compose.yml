@@ -1,0 +1,31 @@
+services:
+  db:
+    image: postgres:${POSTGRES_VERSION:-17}
+    environment:
+      POSTGRES_DB: postgres
+      POSTGRES_USER: ${DB_USER:-odoo}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-odoo}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    restart: unless-stopped
+
+  odoo:
+    image: odoo:${ODOO_VERSION:-20}
+    depends_on:
+      - db
+    ports:
+      - "127.0.0.1:${ODOO_PORT:-8069}:8069"  # accesibil doar de pe acest Mac
+    environment:
+      HOST: db
+      USER: ${DB_USER:-odoo}
+      PASSWORD: ${DB_PASSWORD:-odoo}
+    volumes:
+      - ./config:/etc/odoo
+      - ./addons:/mnt/extra-addons
+      - ./addons-oca:/mnt/oca-addons
+      - odoo-data:/var/lib/odoo
+    restart: unless-stopped
+
+volumes:
+  db-data:
+  odoo-data:
