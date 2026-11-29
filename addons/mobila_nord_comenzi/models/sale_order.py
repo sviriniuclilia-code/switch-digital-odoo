@@ -1,8 +1,12 @@
 import math
 
+from dateutil.relativedelta import relativedelta
+from markupsafe import Markup
+
 from odoo import _, api, fields, models
 from odoo.exceptions import AccessError, UserError, ValidationError
 
+from .res_config_settings import LUNI_REFUZ_IMPLICIT, PARAM_LUNI_REFUZ
 from .tools import (
     GROUP_MANAGER,
     GROUP_VANZARI,
@@ -22,6 +26,10 @@ CAMPURI_PROTEJATE = {
     "finalizat_cu_rest",
     "motiv_finalizare_cu_rest",
     "data_finalizare",
+    "motiv_refuz_id",
+    "nota_refuz",
+    "data_refuz",
+    "refuzat_de",
 }
 
 
@@ -117,6 +125,21 @@ class SaleOrder(models.Model):
         string="Motivul finalizării cu rest", readonly=True, copy=False
     )
 
+    # ------------------------------------------------------------ refuz (R13)
+    motiv_refuz_id = fields.Many2one(
+        "mobila_nord.motiv_refuz", string="Motiv refuz", readonly=True, copy=False,
+        tracking=True, ondelete="restrict",
+    )
+    nota_refuz = fields.Text(string="Notă refuz", readonly=True, copy=False)
+    data_refuz = fields.Date(string="Data refuzului", readonly=True, copy=False, tracking=True)
+    refuzat_de = fields.Many2one("res.users", string="Refuz înregistrat de", readonly=True, copy=False)
+    refuz_vechi = fields.Boolean(
+        string="Refuzată de mult",
+        compute="_compute_refuz_vechi",
+        search="_search_refuz_vechi",
+        help="Refuzată de mai mult de X luni (X din Setări → Vânzări → Comenzi mobilă).",
+    )
+
     # ------------------------------------------------------------ încasări
     incasare_ids = fields.One2many("account.payment", "comanda_id", string="Încasări")
     suma_achitata = fields.Monetary(
@@ -176,6 +199,25 @@ class SaleOrder(models.Model):
         minim = self.env["mobila_nord.etapa"]._get_by_cod("productie").procent_minim_achitat
         for order in self:
             order.avans_insuficient = order._sub_minim(minim)
+
+    @api.model
+    def _data_limita_refuz(self):
+        luni = self.env["ir.config_parameter"].sudo().get_int(PARAM_LUNI_REFUZ) or LUNI_REFUZ_IMPLICIT
+        return fields.Date.context_today(self) - relativedelta(months=luni)
+
+    @api.depends("data_refuz")
+    def _compute_refuz_vechi(self):
+        limita = self._data_limita_refuz()
+        for order in self:
+            order.refuz_vechi = bool(order.data_refuz) and order.data_refuz < limita
+
+    def _search_refuz_vechi(self, operator, value):
+        if operator not in ("=", "!=") or not isinstance(value, bool):
+            return NotImplemented
+        domeniu = [("data_refuz", "!=", False), ("data_refuz", "<", self._data_limita_refuz())]
+        if (operator == "=") == value:
+            return domeniu
+        return ["!", "&", *domeniu]
 
     # ------------------------------------------------------------ helpers
     def _suma_minima(self, procent):
@@ -404,6 +446,48 @@ class SaleOrder(models.Model):
             "target": "new",
             "context": {"default_comanda_id": self.id},
         }
+
+    def action_deschide_refuz_oferta(self):
+        self.ensure_one()
+        self._verifica_poate_refuza()
+        return {
+            "type": "ir.actions.act_window",
+            "name": _("Ofertă refuzată"),
+            "res_model": "mobila_nord.refuz.oferta.wizard",
+            "view_mode": "form",
+            "target": "new",
+            "context": {"default_comanda_id": self.id},
+        }
+
+    def _verifica_poate_refuza(self):
+        """R13 – refuzul: doar Vânzări/Manager, doar pe oferte (Măsurare sau Proiect)."""
+        if not (self.env.user.has_group(GROUP_VANZARI) or self._este_manager()):
+            raise AccessError(_("Doar Vânzări și Managerul pot înregistra refuzul unei oferte."))
+        for order in self:
+            if order.state not in ("draft", "sent") or order.etapa_cod not in ("masurare", "proiect"):
+                raise UserError(_(
+                    "Comanda %s nu mai este ofertă (e confirmată sau anulată): refuzul nu se poate "
+                    "înregistra. Rezilierea după semnarea contractului nu face parte din etapa 1.",
+                    order.name,
+                ))
+
+    def action_redeschide_oferta(self):
+        """R13 – redeschiderea unei oferte refuzate: doar Managerul; aceeași etapă."""
+        if not self._este_manager():
+            raise AccessError(_("Doar Managerul poate redeschide o ofertă refuzată."))
+        for order in self:
+            if order.state != "cancel" or not order.motiv_refuz_id:
+                raise UserError(_("Comanda %s nu este o ofertă refuzată.", order.name))
+            order.message_post(body=Markup("<p><b>%s</b></p><ul><li>%s</li><li>%s</li></ul>") % (
+                _("Ofertă redeschisă de %s", self.env.user.name),
+                _("Motivul refuzului anterior: %s", order.motiv_refuz_id.name),
+                _("Nota refuzului anterior: %s", order.nota_refuz or "-"),
+            ))
+            order.sudo().write({
+                "motiv_refuz_id": False, "nota_refuz": False, "data_refuz": False, "refuzat_de": False,
+            })
+            order.action_draft()
+        return True
 
     def action_deschide_finalizare_rest(self):
         self.ensure_one()

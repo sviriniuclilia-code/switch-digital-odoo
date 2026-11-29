@@ -4,7 +4,9 @@
               groups="sales_team.group_sale_salesman,account.group_account_invoice"
               web_icon="sale,static/description/icon.png"/>
     <menuitem id="menu_comenzi" name="Comenzi" parent="menu_root" action="action_comenzi_mobila" sequence="10"/>
+    <menuitem id="menu_oferte_refuzate" name="Oferte refuzate" parent="menu_root" action="action_oferte_refuzate" sequence="20"/>
     <menuitem id="menu_configurare" name="Configurare" parent="menu_root" sequence="90"
               groups="mobila_nord_comenzi.group_manager"/>
     <menuitem id="menu_etape" name="Etape" parent="menu_configurare" action="etapa_action" sequence="10"/>
+    <menuitem id="menu_motive_refuz" name="Motive refuz" parent="menu_configurare" action="motiv_refuz_action" sequence="20"/>
 </odoo>

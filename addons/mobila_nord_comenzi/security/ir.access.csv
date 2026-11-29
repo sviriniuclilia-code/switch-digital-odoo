@@ -1,5 +1,9 @@
 id,name,model_id,group_id/id,operation,domain
 access_mobila_nord_etapa_user,mobila_nord.etapa user,mobila_nord.etapa,base.group_user,r,
 access_mobila_nord_etapa_manager,mobila_nord.etapa manager,mobila_nord.etapa,group_manager,crud,
+access_mobila_nord_motiv_refuz_user,mobila_nord.motiv_refuz user,mobila_nord.motiv_refuz,base.group_user,r,
+access_mobila_nord_motiv_refuz_manager,mobila_nord.motiv_refuz manager,mobila_nord.motiv_refuz,group_manager,crud,
 access_mobila_nord_exceptie_avans_wizard_manager,mobila_nord.exceptie.avans.wizard manager,mobila_nord.exceptie.avans.wizard,group_manager,crud,
 access_mobila_nord_finalizare_rest_wizard_manager,mobila_nord.finalizare.rest.wizard manager,mobila_nord.finalizare.rest.wizard,group_manager,crud,
+access_mobila_nord_refuz_oferta_wizard_vanzari,mobila_nord.refuz.oferta.wizard vânzări,mobila_nord.refuz.oferta.wizard,sales_team.group_sale_salesman,crud,
+restrictie_res_partner_teren,res.partner: Producția și Montatorul văd doar partenerii interni,res.partner,,crud,"[('partner_share', '=', False)] if (user.has_group('mobila_nord_comenzi.group_productie') or user.has_group('mobila_nord_comenzi.group_montator')) else []"

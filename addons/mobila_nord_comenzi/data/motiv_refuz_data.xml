@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+    <!-- noupdate: modificările Managerului nu se pierd la actualizare -->
+    <record id="motiv_refuz_pret" model="mobila_nord.motiv_refuz">
+        <field name="name">Preț prea mare</field>
+        <field name="sequence">10</field>
+    </record>
+    <record id="motiv_refuz_termen" model="mobila_nord.motiv_refuz">
+        <field name="name">Termen prea lung</field>
+        <field name="sequence">20</field>
+    </record>
+    <record id="motiv_refuz_alt_furnizor" model="mobila_nord.motiv_refuz">
+        <field name="name">A ales alt furnizor</field>
+        <field name="sequence">30</field>
+    </record>
+    <record id="motiv_refuz_amana" model="mobila_nord.motiv_refuz">
+        <field name="name">S-a răzgândit / amână</field>
+        <field name="sequence">40</field>
+    </record>
+    <record id="motiv_refuz_nu_raspunde" model="mobila_nord.motiv_refuz">
+        <field name="name">Nu mai răspunde</field>
+        <field name="sequence">50</field>
+    </record>
+    <record id="motiv_refuz_altul" model="mobila_nord.motiv_refuz">
+        <field name="name">Altul</field>
+        <field name="sequence">90</field>
+        <field name="nota_obligatorie" eval="True"/>
+    </record>
+</odoo>

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="res_config_settings_view_form_mobila_nord" model="ir.ui.view">
+        <field name="name">res.config.settings.view.form.mobila_nord</field>
+        <field name="model">res.config.settings</field>
+        <field name="inherit_id" ref="sale.res_config_settings_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//block[@name='quotation_order_setting_container']" position="after">
+                <block title="Comenzi mobilă" name="mobila_nord_setting_container">
+                    <setting id="mobila_nord_luni_refuz" string="Oferte refuzate vechi"
+                             help="Filtrul „Refuzate de peste X luni” folosește acest număr de luni (implicit 6). Nu se șterge nimic automat.">
+                        <field name="mobila_nord_luni_refuz"/>
+                    </setting>
+                </block>
+            </xpath>
+        </field>
+    </record>
+</odoo>

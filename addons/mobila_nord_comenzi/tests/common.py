@@ -34,7 +34,12 @@ class MobilaNordCommon(AccountTestInvoicingCommon):
             groups="account.group_account_invoice",
         )
         cls.user_montator_test = new_test_user(
-            cls.env, login="sergiu.montator", name="Montator Exemplu", groups="base.group_user",
+            cls.env, login="sergiu.montator", name="Montator Exemplu",
+            groups="mobila_nord_comenzi.group_montator",
+        )
+        cls.user_productie = new_test_user(
+            cls.env, login="mihai.productie", name="Producție Exemplu",
+            groups="mobila_nord_comenzi.group_productie",
         )
 
         cls.client_pf = cls.env["res.partner"].create({

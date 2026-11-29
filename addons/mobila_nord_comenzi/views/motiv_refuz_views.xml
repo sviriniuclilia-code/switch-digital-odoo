@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="motiv_refuz_view_list" model="ir.ui.view">
+        <field name="name">mobila_nord.motiv_refuz.list</field>
+        <field name="model">mobila_nord.motiv_refuz</field>
+        <field name="arch" type="xml">
+            <list editable="bottom">
+                <field name="sequence" widget="handle"/>
+                <field name="name"/>
+                <field name="nota_obligatorie"/>
+                <field name="active" widget="boolean_toggle"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="motiv_refuz_action" model="ir.actions.act_window">
+        <field name="name">Motive refuz</field>
+        <field name="res_model">mobila_nord.motiv_refuz</field>
+        <field name="view_mode">list</field>
+        <field name="context">{'active_test': False}</field>
+    </record>
+</odoo>

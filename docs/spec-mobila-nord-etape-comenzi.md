@@ -7,7 +7,7 @@
 | **Sursa** | Call cu clientul 25.11.2026 + răspunsurile și clarificările clientului 29.11.2026 |
 | **Etapă** | Etapa 1 (pornire în ianuarie 2027) |
 | **Modul propus** | `mobila_nord_comenzi` (specific clientului) |
-| **Stare** | Draft v4.1 – răspunsurile clientului integrate + diferențele Odoo 20 verificate (secțiunea 2.1); de validat final cu clientul |
+| **Stare** | Draft v4.2 – + diferențele Odoo 20 (2.1), configurarea companiei și R13 (oferta refuzată, cerință nouă 29.11.2026); de validat final cu clientul |
 
 ---
 
@@ -48,12 +48,13 @@
 
 | Nevoie | Soluție | Tip |
 |---|---|---|
-| Clienți persoane fizice (nume, telefon, adresa apartamentului) | **Contacte** (`res.partner`, tip „Persoană”) + adresa de livrare pe comandă (**Vânzări → Setări → Adrese client**, `partner_shipping_id`), etichetată „Adresa apartamentului” | Standard + redenumire etichetă |
+| Clienți persoane fizice (nume, telefon, adresa apartamentului) | Aplicația **Contacte** (`contacts`, dependență a modulului) + adresa de livrare pe comandă (`partner_shipping_id`), etichetată „Adresa apartamentului”. Setarea „Adrese client” (în v20 la **Facturare → Setări**) e activată automat de modul (vezi 2.1) | Standard + redenumire etichetă |
 | Clienți persoane juridice (denumire, IDNO, adresă juridică, persoană de contact) | **Contacte** + câmp nou „Tip client” (PF/PJ). IDNO în câmpul standard `vat`, etichetat „IDNO” (vezi 2.1) | Standard + **Custom** (Tip client) |
-| Comanda, oferta, prețul | **Vânzări** (`sale.order`) | Standard |
+| Comanda, oferta, prețul | **Vânzări** (`sale.order`), în **MDL** (moneda companiei, setată de modul, vezi 2.1) | Standard |
+| Oferta refuzată de client (R13) | Anularea standard (`state = cancel`) + motiv din listă, notă, dată și autor | **Custom** (model `mobila_nord.motiv_refuz` + asistent) |
 | Preț pe unitate de măsură | Produse cu **unitate de măsură** (metru liniar, m², bucată) și preț pe unitate. Vânzătorul introduce cantitățile din măsurători | Standard (configurare) |
 | Contract tipărit pentru semnare | Raportul standard de ofertă/comandă, în română, cu blocul de condiții | Standard |
-| Contract semnat (olograf scanat / mSign) | Câmp nou pentru fișierele de contract semnat. Încărcarea de pe telefon deschide camera sau galeria. **Setarea „Semnătură online” din Vânzări rămâne dezactivată**, ca să nu existe două circuite de semnare. *Odoo Sign este Enterprise și nu se folosește* | **Custom** (câmp + validare) |
+| Contract semnat (olograf scanat / mSign) | Câmp nou pentru fișierele de contract semnat. Încărcarea de pe telefon deschide camera sau galeria. **Setarea „Semnătură online” din Vânzări e dezactivată de modul la instalare** (în Odoo e implicit activă), ca să nu existe două circuite de semnare. *Odoo Sign este Enterprise și nu se folosește* | **Custom** (câmp + validare) |
 | Încasări numerar / transfer | **Facturare** (Invoicing): plăți client (`account.payment`) în jurnalele Numerar și Bancă, moneda MDL | Standard |
 | Legarea încasării de comandă (și fără factură, pentru PF) | Câmp nou „Comandă” pe plată + asistent „Încasează” pe comandă | **Custom** |
 | Nr. bon fiscal / confirmare de plată pe încasarea de la PF | Câmpuri noi pe plată | **Custom** |
@@ -84,6 +85,11 @@
 | `phone` / `mobile` | Pe `res.partner` există doar `phone` | R10 verifică `phone` (al contactului sau al firmei lui) |
 | Istoric câmpuri (tracking) | Nucleul `mail` scrie modificările câmpurilor urmărite direct în mesajul din istoric (șablonul `mail.mail_tracking_template`). Modulul separat `mail_tracking` (Odoo S.A.) doar le stochează și structurat, în `mail.tracking.value` | R9 se bazează pe `mail`; **`mail_tracking` nu se folosește** |
 | Drepturi | `ir.access.csv` unește drepturile și regulile pe înregistrare: rândurile cu grup dau permisiuni, cele fără grup restricționează | Folosit pentru rolurile din secțiunea 3 |
+| Adrese client | Opțiunea nu mai e în Vânzări → Setări, ci în **Facturare → Setări → „Adrese client”** (grupul `account.group_delivery_invoice_address`). Fără ea, `partner_shipping_id` nu apare pe comandă | Modulul o activează la instalare/actualizare (echivalentul setării, pentru toți utilizatorii interni) |
+| Moneda companiei | `odoo db init --country MD` pune MDL, dar la instalarea Facturării planul generic (`generic_coa`) setează **țara fiscală US și moneda USD**. Fără liste de prețuri, comenzile iau moneda companiei, deci „$” | Modulul setează țara fiscală MD, moneda MDL (doar dacă nu există încă înregistrări contabile) și MDL pe listele de prețuri. Rulează la instalare, la actualizarea la 20.0.1.1.0 și ca script (`hooks.configureaza_compania`) pe baza reală |
+| Semnătură online | `portal_confirmation_sign` e implicit **activ** pe companie și se copiază pe fiecare ofertă (`require_signature`) | Modulul o dezactivează pe companie și pe ofertele deschise |
+| Utilizatori „light” | Rolurile au două niveluri: „light” și „regular”. Orice grup ne-light dă automat `base.group_user_regular`, deci meniul Contacte, Calendar etc. Orice utilizator intern are, în plus, citire pe toți partenerii | Grupurile Producție și Montator sunt declarate **light**, iar o restricție pe `res.partner` le lasă doar partenerii interni (colegii, compania). Datele clientului le văd doar pe foaia de montaj (pasul 3) |
+| Parametri de sistem | `ir.config_parameter` folosește `get_int` / `set_int` (nu mai există `get_param`) | Folosit pentru setarea „Refuzate de peste X luni” |
 
 **De ce încasările se leagă direct de comandă și nu doar de factură.** Pentru persoanele fizice nu există factură în Odoo (documentul fiscal e bonul de la casa de marcat). Avansul trebuie totuși să apară pe comandă ca să funcționeze regula de 50%. Așa că fiecare încasare, de la PF sau PJ, se leagă de comandă, iar „Achitat” se calculează din încasări. La PJ, încasarea se poate lega în plus de factură, ca de obicei.
 
@@ -106,6 +112,8 @@ Note:
 - Directorul primește grupul Manager. Dacă nu lucrează zilnic cu comenzile, poate folosi doar tabloul și aprobarea excepțiilor.
 - Montatorul și Producția **nu primesc acces la aplicația Facturare**. Încasează doar prin asistentul de pe comandă și nu pot modifica sau anula o încasare după ce au înregistrat-o.
 - **Date personale (Legea 195/2024):** numele, telefonul și adresa clientului PF sunt văzute de Producție și Montator doar pe comenzile la care lucrează și doar în foaia de montaj.
+- Producția și Montatorul sunt utilizatori **„light”** în Odoo 20: nu au meniul Contacte și nu pot citi contactele clienților nici prin alte căi (restricție pe `res.partner`, vezi 2.1), chiar dacă administratorul le dă din greșeală rolul „regular”.
+- **Oferta refuzată (R13):** Vânzări și Manager o înregistrează; doar Managerul o redeschide și editează lista de motive.
 
 ---
 
@@ -148,6 +156,10 @@ Cele 5 etape se creează din datele modulului. Doar Managerul le poate modifica.
 | | `data_finalizare` | Date | Completat automat la intrarea în Finalizat | Data închiderii comenzii. Folosită și pentru filtrul de păstrare a pozelor (2 ani) |
 | | `finalizat_cu_rest` | Boolean | – | Bifat automat când Managerul închide comanda cu rest (R7) |
 | | `motiv_finalizare_cu_rest` | Text | Da dacă `finalizat_cu_rest` | |
+| | `motiv_refuz_id` | Many2one → `mobila_nord.motiv_refuz` | Da la refuz (R13) | Setat doar prin asistentul „Ofertă refuzată”. Urmărit în istoric |
+| | `nota_refuz` | Text | Da dacă motivul cere notă („Altul”) | |
+| | `data_refuz` | Date | – | Completat automat la refuz. Folosit de filtrul „Refuzate de peste X luni” |
+| | `refuzat_de` | Many2one → `res.users` | – | Completat automat cu utilizatorul care înregistrează refuzul |
 | | `incasare_ids` | One2many → `account.payment` (`comanda_id`) | – | Încasările legate de comandă |
 | | `suma_achitata` | Monetary (MDL), calculat, stocat | – | Suma încasărilor **postate** (stările `paid`, `reconciled`) legate de comandă (încasări de la client minus restituiri) |
 | | `rest_de_plata` | Monetary (MDL), calculat, stocat | – | `amount_total` − `suma_achitata` |
@@ -171,6 +183,19 @@ Cele 5 etape se creează din datele modulului. Doar Managerul le poate modifica.
 | Numerar – oficiu | Numerar | Vânzări, Contabil |
 | Numerar – teren | Numerar | Montator, Producție (și Vânzări la măsurare, dacă încasează pe loc după semnarea contractului). Necesită confirmarea primirii (R12) |
 | Bancă | Bancă | Contabil (transferuri PF și PJ) |
+
+### 4.5 Model nou: `mobila_nord.motiv_refuz` (Motiv refuz ofertă)
+
+| Model | Câmp | Tip | Obligatoriu | Observații |
+|---|---|---|---|---|
+| `mobila_nord.motiv_refuz` | `name` | Char (traductibil) | Da | |
+| | `sequence` | Integer | Nu | Ordinea în listă |
+| | `nota_obligatorie` | Boolean | Nu | Bifat la „Altul”: nota refuzului devine obligatorie |
+| | `active` | Boolean | Nu | Motivele scoase din uz se arhivează |
+
+Motive inițiale (date ale modulului, `noupdate`): Preț prea mare; Termen prea lung; A ales alt furnizor; S-a răzgândit / amână; Nu mai răspunde; Altul (notă obligatorie). Doar Managerul le poate modifica.
+
+**Setare nouă:** „Oferte refuzate vechi după (luni)”, în Vânzări → Setări → Comenzi mobilă (parametrul `mobila_nord_comenzi.luni_refuz`), implicit **6** (de confirmat cu clientul).
 
 Note pentru implementare:
 - Câmpurile de plată de pe comandă trebuie să fie **stocate**, ca să poată fi însumate în kanban, liste și pivot. Se recalculează când o încasare legată de comandă e postată, anulată, readusă la ciornă sau i se schimbă comanda. Mecanismul îl alege implementarea.
@@ -242,6 +267,13 @@ Toate regulile se aplică **pe server**, deci și la drag-and-drop în kanban, l
   - Nimeni nu poate confirma o încasare înregistrată chiar de el.
   - Confirmarea nu se poate anula decât de Contabil, iar anularea apare în istoric.
   - Montatorul și Producția nu pot confirma primirea.
+- **R13 – Oferta refuzată de client.**
+  - Butonul „Ofertă refuzată” apare doar dacă comanda e Ofertă / Ofertă trimisă și e în etapa Măsurare sau Proiect. Deschide un asistent cu **motiv obligatoriu** (din `mobila_nord.motiv_refuz`) și notă. La motivul „Altul”, nota e obligatorie.
+  - Efect: anularea standard (`state = cancel`). **Etapa rămâne cea curentă.** Se completează `motiv_refuz_id`, `nota_refuz`, `data_refuz`, `refuzat_de`, iar refuzul (motiv, notă, etapă, autor) apare în istoric.
+  - Cine: Vânzări și Manager. Producția și Montatorul nu pot refuza. Câmpurile de refuz nu se pot scrie direct (nici prin import).
+  - Pe comenzile confirmate butonul nu apare, iar refuzul e **blocat pe server**. Rezilierea după semnarea contractului nu face parte din etapa 1.
+  - **Redeschidere:** doar Managerul, cu „Redeschide oferta”. Comanda revine la Ofertă, în aceeași etapă. Motivul vechi rămâne în istoric, iar câmpurile de refuz se golesc.
+  - Comenzile refuzate nu apar în kanbanul implicit (filtrul implicit „Fără anulate”) și nu se șterg automat.
 
 ---
 
@@ -270,6 +302,11 @@ Toate regulile se aplică **pe server**, deci și la drag-and-drop în kanban, l
    - butonul „Confirmă primirea”, inclusiv pentru mai multe încasări selectate odată;
    - un filtru separat pentru încasările deja confirmate.
 10. **Mobil:** foaia de montaj, încărcarea pozelor, a contractului scanat și a confirmării de plată, plus asistentul „Încasează” trebuie să funcționeze din browserul telefonului.
+11. **Oferte refuzate (R13):**
+    - pe formularul comenzii: butoanele „Ofertă refuzată” (Vânzări, Manager) și „Redeschide oferta” (Manager); motivul, nota, data și autorul refuzului în fila „Excepții”;
+    - meniul „Comenzi mobilă → Oferte refuzate”: **pivot motiv × etapă** (și listă);
+    - filtrele „Oferte refuzate” și „Refuzate de peste X luni” (X din setări, implicit 6), plus gruparea pe motiv;
+    - „Comenzi mobilă → Configurare → Motive refuz” (Manager).
 
 ---
 
@@ -313,6 +350,8 @@ Toate regulile se aplică **pe server**, deci și la drag-and-drop în kanban, l
 - Configurarea TVA (se face la înregistrarea ca plătitor, ca serviciu separat).
 - Interfață în rusă.
 - Ștergerea automată a pozelor după 2 ani (nu e obligatorie; se poate adăuga ulterior ca acțiune programată).
+- **Rezilierea** unei comenzi după semnarea contractului (refuzul R13 e doar pentru oferte).
+- Ștergerea sau anonimizarea automată a ofertelor refuzate (filtrul „Refuzate de peste X luni” ajută la curățarea manuală).
 
 ---
 
@@ -380,6 +419,20 @@ Toate regulile se aplică **pe server**, deci și la drag-and-drop în kanban, l
 - [ ] Când se tipărește „Foaia de montaj”, atunci nu conține prețuri sau linii de ofertă.
 - [ ] Când utilizatorii lucrează în Odoo, atunci toate etichetele noi (etape, câmpuri, meniuri, mesaje de eroare) sunt în română.
 
+### Oferta refuzată (R13)
+- [ ] Când Vânzări apasă „Ofertă refuzată” pe o ofertă în Proiect și alege „Preț prea mare”, atunci comanda devine Anulată, rămâne în etapa Proiect, iar motivul, nota, data, autorul și etapa apar în istoric.
+- [ ] Când se încearcă refuzul fără motiv, atunci e refuzat. Când motivul e „Altul” și nota lipsește, atunci e refuzat.
+- [ ] Când comanda e confirmată, atunci butonul „Ofertă refuzată” nu apare, iar refuzul încercat pe altă cale e blocat.
+- [ ] Când Producția sau Montatorul încearcă să refuze o ofertă, atunci sunt refuzați.
+- [ ] Când un vânzător încearcă să redeschidă o ofertă refuzată, atunci e refuzat. Când o face Managerul, atunci comanda revine la Ofertă în aceeași etapă, câmpurile de refuz se golesc, iar motivul vechi rămâne în istoric.
+- [ ] Când se deschide kanbanul implicit, atunci ofertele refuzate nu apar. În „Oferte refuzate”, pivotul arată numărul de refuzuri pe motiv și etapă.
+- [ ] Când se aplică „Refuzate de peste X luni”, atunci apar doar ofertele refuzate de mai mult de X luni (X din setări, implicit 6).
+
+### Configurare (Odoo 20)
+- [ ] Când se creează o comandă nouă în baza clientului, atunci moneda e MDL, iar „Adresa apartamentului” e vizibilă pentru Manager și Vânzări fără nicio setare manuală.
+- [ ] Când se deschide Vânzări → Setări, atunci „Semnătură online” e dezactivată, iar ofertele noi nu cer semnătură online.
+- [ ] Când Producția sau Montatorul se autentifică, atunci nu au meniul Contacte și nu pot citi contactele clienților.
+
 ### Import
 - [ ] Când se importă fișierul-șablon cu comenzile în curs și avansurile încasate, atunci fiecare comandă apare în etapa din fișier, cu „Achitat” și „Rest de plată” corecte, iar încasările istorice apar ca „primite”.
 
@@ -398,6 +451,16 @@ Toate regulile se aplică **pe server**, deci și la drag-and-drop în kanban, l
 | Instruire: sesiune vânzări + contabil + director, sesiune producție + montator pe telefon, ghid scurt în română | 6–8 | 1 800–2 400 |
 | Buffer (~15%) | 11–15 | 3 300–4 500 |
 | **Total etapa 1** | **81–117** | **24 300–35 100** |
+
+**Modificări de scop după v4 (29.11.2026), acoperite din buffer:**
+
+| Modificare | Ore | MDL (300 MDL/oră) |
+|---|---|---|
+| R13 – oferta refuzată (model motive, asistent, redeschidere, filtre, pivot, setare, teste) | 4–6 | 1 200–1 800 |
+| Diferențe Odoo 20: „Tip client” + IDNO în `vat`, configurarea companiei (MDL, semnătură online, adrese client), Producție/Montator „light” | 2–4 | 600–1 200 |
+| **Total consumat din buffer** | **6–10** | **1 800–3 000** |
+
+Totalul etapei 1 rămâne **81–117 ore (24 300–35 100 MDL)**, dar bufferul disponibil scade de la 11–15 ore la **1–9 ore**. **Decizia finală (din buffer sau ofertă suplimentară) aparține Liliei.** Impactul variantei A pentru foaia de montaj se evaluează înainte de pasul 3.
 
 **Opțional / etape următoare:**
 - e-Factura API semi-automatizat: preliminar 24–40 ore (7 200–12 000 MDL), doar dacă volumul de facturi PJ crește.
