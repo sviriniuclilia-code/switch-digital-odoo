@@ -33,6 +33,18 @@
                 <field name="tip_client"/>
                 <field name="tip_mobila"/>
             </xpath>
+            <!-- Client nou din comandă: fără creare rapidă; „Creează și editează” deschide fereastra „Client nou” -->
+            <xpath expr="//group[@name='partner_details']/field[@name='partner_id']" position="attributes">
+                <attribute name="options">{'no_quick_create': True}</attribute>
+                <attribute name="context">{'res_partner_search_mode': 'customer', 'show_address': 1, 'show_identifier': True, 'form_view_ref': 'mobila_nord_comenzi.view_partner_form_client_nou', 'mobila_nord_client_nou': True}</attribute>
+            </xpath>
+            <!-- Fără factură pentru PF (R14) -->
+            <xpath expr="//button[@id='create_invoice']" position="attributes">
+                <attribute name="invisible">tip_client == 'pf' or (invoice_status != 'to invoice' and not (has_overages and invoice_status == 'upselling'))</attribute>
+            </xpath>
+            <xpath expr="//button[@id='create_invoice_percentage']" position="attributes">
+                <attribute name="invisible">tip_client == 'pf' or invoice_status != 'no' or state != 'sale'</attribute>
+            </xpath>
             <field name="partner_shipping_id" position="attributes">
                 <attribute name="string">Adresa apartamentului</attribute>
             </field>

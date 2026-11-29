@@ -1,6 +1,10 @@
-from odoo import api, fields, models
+from odoo import _, api, fields, models
+from odoo.exceptions import ValidationError
 
 TIP_CLIENT = [("pf", "Persoană fizică"), ("pj", "Persoană juridică")]
+
+# Context pus de câmpul „Client” al comenzii: clientul creat din comandă e verificat pe server
+CTX_CLIENT_NOU = "mobila_nord_client_nou"
 
 
 class ResPartner(models.Model):
@@ -19,6 +23,23 @@ class ResPartner(models.Model):
         help="Obligatoriu pe contactul principal. Persoanele de contact ale unei firme "
         "moștenesc tipul de la firmă.",
     )
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        partners = super().create(vals_list)
+        if self.env.context.get(CTX_CLIENT_NOU):
+            for partner in partners.filtered(lambda p: not p.parent_id):
+                lipsa = []
+                if not partner.tip_client:
+                    lipsa.append(_("Tip client"))
+                if not (partner.phone or "").strip():
+                    lipsa.append(_("Telefon"))
+                if lipsa:
+                    raise ValidationError(_(
+                        "Clientul nou „%(nume)s” nu poate fi creat. Completați: %(lipsa)s.",
+                        nume=partner.name, lipsa=", ".join(lipsa),
+                    ))
+        return partners
 
     @api.depends("parent_id.tip_client")
     def _compute_tip_client(self):

@@ -416,15 +416,31 @@ class SaleOrder(models.Model):
     def _check_client_mobila(self):
         for order in self:
             partner = order.partner_id.sudo()
+            lipsa = []
             if not (partner.phone or partner.commercial_partner_id.phone):
-                raise ValidationError(_(
-                    "Comanda nu poate fi salvată: clientul %s nu are telefon.", partner.display_name
-                ))
+                lipsa.append(_("telefonul"))
             if not partner.commercial_partner_id.tip_client:
+                lipsa.append(_("„Tip client” (persoană fizică / juridică)"))
+            if lipsa:
                 raise ValidationError(_(
-                    "Comanda nu poate fi salvată: completați „Tip client” (persoană fizică / juridică) "
-                    "pentru %s.", partner.commercial_partner_id.display_name,
+                    "Comanda nu poate fi salvată. La clientul „%(client)s” lipsesc: %(lipsa)s.\n"
+                    "Deschideți clientul din câmpul „Client” (săgeata de lângă nume), completați "
+                    "datele și salvați din nou comanda.",
+                    client=partner.commercial_partner_id.display_name, lipsa=", ".join(lipsa),
                 ))
+
+    # Fără factură pentru PF (bon fiscal de la casa de marcat, spec. 1 și R14)
+    def _verifica_facturare_pj(self):
+        pf = self.filtered(lambda o: o.tip_client == "pf")
+        if pf:
+            raise UserError(_(
+                "Comenzile pentru persoane fizice nu se facturează în Odoo (documentul fiscal e bonul "
+                "de la casa de marcat): %s.", ", ".join(pf.mapped("name")),
+            ))
+
+    def _create_invoices(self, final=False, grouped=False):
+        self._verifica_facturare_pj()
+        return super()._create_invoices(final=final, grouped=grouped)
 
     # ------------------------------------------------------------ acțiuni
     def action_urmatoarea_etapa(self):

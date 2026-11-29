@@ -7,7 +7,7 @@
 | **Sursa** | Call cu clientul 25.11.2026 + răspunsurile și clarificările clientului 29.11.2026 |
 | **Etapă** | Etapa 1 (pornire în ianuarie 2027) |
 | **Modul propus** | `mobila_nord_comenzi` (specific clientului) |
-| **Stare** | Draft v4.2 – + diferențele Odoo 20 (2.1), configurarea companiei și R13 (oferta refuzată, cerință nouă 29.11.2026); de validat final cu clientul |
+| **Stare** | Draft v4.3 – + diferențele Odoo 20 (2.1), configurarea companiei, R13 (oferta refuzată), client nou din comandă, R14 (fără factură PF); de validat final cu clientul |
 
 ---
 
@@ -59,7 +59,8 @@
 | Legarea încasării de comandă (și fără factură, pentru PF) | Câmp nou „Comandă” pe plată + asistent „Încasează” pe comandă | **Custom** |
 | Nr. bon fiscal / confirmare de plată pe încasarea de la PF | Câmpuri noi pe plată | **Custom** |
 | Confirmarea primirii numerarului din teren | Câmpuri noi pe plată + buton „Confirmă primirea” + listă „Numerar teren de primit” | **Custom** |
-| Facturi PJ | **Facturare**: factură din comandă (inclusiv factură de avans, dacă se cere), fără TVA cât timp firma nu e plătitoare | Standard. `l10n_md` **nu există** în Odoo 20: plan de conturi generic + configurare manuală |
+| Facturi PJ | **Facturare**: factură din comandă (inclusiv factură de avans, dacă se cere), fără TVA cât timp firma nu e plătitoare. **Comenzile PF nu se facturează** (R14) | Standard + **Custom** (blocare PF). `l10n_md` **nu există** în Odoo 20: plan de conturi generic; taxele lui se arhivează de modul (vezi 2.1) |
+| Client nou creat din comandă | Câmpul „Client” fără creare rapidă; un nume nou deschide fereastra „Client nou” (Nume, Tip client, Telefon, adresa, IDNO la PJ) | **Custom** (vedere + verificare pe server) |
 | Etape Măsurare → … → Finalizat | Câmp nou „Etapă” pe comandă + kanban pe etape | **Custom** |
 | Poze și dimensiuni la Măsurare | Câmpuri noi pe comandă | **Custom** |
 | Blocare Producție fără 50% achitat + excepție aprobată de Manager | Validare la schimbarea etapei (și la drag-and-drop) + buton „Aprobă excepția de avans”, cu motiv | **Custom** |
@@ -90,6 +91,9 @@
 | Semnătură online | `portal_confirmation_sign` e implicit **activ** pe companie și se copiază pe fiecare ofertă (`require_signature`) | Modulul o dezactivează pe companie și pe ofertele deschise |
 | Utilizatori „light” | Rolurile au două niveluri: „light” și „regular”. Orice grup ne-light dă automat `base.group_user_regular`, deci meniul Contacte, Calendar etc. Orice utilizator intern are, în plus, citire pe toți partenerii | Grupurile Producție și Montator sunt declarate **light**, iar o restricție pe `res.partner` le lasă doar partenerii interni (colegii, compania). Datele clientului le văd doar pe foaia de montaj (pasul 3) |
 | Parametri de sistem | `ir.config_parameter` folosește `get_int` / `set_int` (nu mai există `get_param`) | Folosit pentru setarea „Refuzate de peste X luni” |
+| Taxe | Planul generic creează taxe **US** (15% și 0% Exports/Imports), cu 15% implicit pe companie și pe produsele noi. Cu țara fiscală MD, taxele US sunt incompatibile cu poziția fiscală: „Creează factura” dă eroare | Modulul scoate taxele implicite ale companiei, arhivează taxele generice și le scoate de pe produse și de pe liniile comenzilor nefacturate (la instalare, la actualizarea la 20.0.1.2.0 și ca script) |
+| Creare contacte | Grupul Vânzări nu mai implică „Creare contacte” (`base.group_partner_manager`): un vânzător nu poate crea clienți | Modulul face grupul Vânzări să implice „Creare contacte” (legătura se scoate la dezinstalare). Producția și Montatorul nu îl primesc |
+| Creare rapidă pe Many2one | Un nume nou scris în „Client” crea un contact gol (fără telefon, fără Tip client), deci comanda nu se putea salva (R10) | Creare rapidă dezactivată; fereastra „Client nou” (vezi 6) |
 
 **De ce încasările se leagă direct de comandă și nu doar de factură.** Pentru persoanele fizice nu există factură în Odoo (documentul fiscal e bonul de la casa de marcat). Avansul trebuie totuși să apară pe comandă ca să funcționeze regula de 50%. Așa că fiecare încasare, de la PF sau PJ, se leagă de comandă, iar „Achitat” se calculează din încasări. La PJ, încasarea se poate lega în plus de factură, ca de obicei.
 
@@ -108,7 +112,7 @@
 | **Montator** | 1 | Doar **foaia de montaj** a comenzilor la care e desemnat, în etapa Montaj: client, telefon, adresă, dimensiuni, poze, fișiere proiect, **suma de încasat**. **Nu vede prețuri sau linii de ofertă** | Pozele și nota de montaj. **Înregistrează o încasare de la client** prin „Încasează”. Mută comanda din Montaj în Finalizat |
 
 Note:
-- Grupurile noi (Manager comenzi, Producție, Montator) se creează în `mobila_nord_comenzi`, cu reguli de acces pe înregistrare. Vânzări și Contabil folosesc grupurile standard Vânzări / Facturare, completate cu drepturile din tabel.
+- Grupurile noi (Manager comenzi, Producție, Montator) se creează în `mobila_nord_comenzi`, cu reguli de acces pe înregistrare. Vânzări și Contabil folosesc grupurile standard Vânzări / Facturare, completate cu drepturile din tabel. Grupul Vânzări primește prin modul și „Creare contacte” (vezi 2.1).
 - Directorul primește grupul Manager. Dacă nu lucrează zilnic cu comenzile, poate folosi doar tabloul și aprobarea excepțiilor.
 - Montatorul și Producția **nu primesc acces la aplicația Facturare**. Încasează doar prin asistentul de pe comandă și nu pot modifica sau anula o încasare după ce au înregistrat-o.
 - **Date personale (Legea 195/2024):** numele, telefonul și adresa clientului PF sunt văzute de Producție și Montator doar pe comenzile la care lucrează și doar în foaia de montaj.
@@ -211,7 +215,7 @@ Note pentru implementare:
 
 ### 5.1 Pași
 
-1. **Vânzări** creează clientul (PF: nume, telefon, adresa apartamentului; PJ: denumire, IDNO, persoană de contact, telefon) și comanda. Comanda pornește în **Măsurare**, cu vânzătorul ca măsurător.
+1. **Vânzări** creează clientul (PF: nume, telefon, adresa apartamentului; PJ: denumire, IDNO, persoană de contact, telefon) și comanda. Clientul nou se poate crea direct din comandă: se scrie numele în „Client” → „Creează și editează” → fereastra „Client nou”, fără a pierde comanda. Comanda pornește în **Măsurare**, cu vânzătorul ca măsurător.
 2. **Vânzătorul măsoară:** completează dimensiunile, încarcă pozele și mută comanda în **Proiect**.
 3. **Vânzătorul** pregătește proiectul și oferta, cu prețuri pe unitate de măsură.
 4. **Contractul:** vânzătorul tipărește contractul din Odoo.
@@ -255,7 +259,8 @@ Toate regulile se aplică **pe server**, deci și la drag-and-drop în kanban, l
 - **R7 – Intrare în Finalizat.** În mod normal cere `procent_achitat` ≥ 100% (rest 0). **Excepție:** Managerul poate finaliza cu rest de plată doar completând un motiv. Comanda se marchează „Finalizat cu rest”, iar motivul apare în istoric. Ceilalți utilizatori nu pot finaliza o comandă cu rest.
 - **R8 – Restricții pe rol.** Fiecare rol face doar tranzițiile și modificările din secțiunea 3.
 - **R9 – Istoric.** Fiecare schimbare de etapă, fiecare încasare și fiecare confirmare de primire apar în istoricul comenzii (cine, când, ce).
-- **R10 – Date client obligatorii.** O comandă nu se poate salva dacă clientul nu are telefon (`phone`) sau „Tip client”. O factură către PJ nu se poate posta dacă clientul nu are IDNO (câmpul `vat`).
+- **R10 – Date client obligatorii.** O comandă nu se poate salva dacă clientul nu are telefon (`phone`) sau „Tip client”. Mesajul spune ce lipsește și la ce client (ex. „La clientul „X” lipsesc: telefonul, „Tip client”…”) și cum se completează din câmpul „Client”. Un client creat din comandă (fereastra „Client nou”) nu se poate salva fără Tip client și Telefon (verificat și pe server). O factură către PJ nu se poate posta dacă clientul nu are IDNO (câmpul `vat`).
+- **R14 – Fără factură pentru PF.** Comenzile persoanelor fizice nu se facturează în Odoo (documentul fiscal e bonul de la casa de marcat). Butoanele „Creează factura” nu apar pe comenzile PF, iar facturarea lor (normală sau de avans) e refuzată pe server. Comenzile PJ se facturează normal, fără TVA.
 - **R11 – Încasare.** Asistentul „Încasează” de pe comandă și orice încasare legată de comandă respectă:
   - **doar pe comenzi confirmate** (cu contract semnat). Pe comenzile în Măsurare sau Proiect butonul nu apare, iar o încasare legată de o comandă neconfirmată e refuzată;
   - suma trebuie să fie > 0 și ≤ restul de plată;
@@ -307,6 +312,7 @@ Toate regulile se aplică **pe server**, deci și la drag-and-drop în kanban, l
     - meniul „Comenzi mobilă → Oferte refuzate”: **pivot motiv × etapă** (și listă);
     - filtrele „Oferte refuzate” și „Refuzate de peste X luni” (X din setări, implicit 6), plus gruparea pe motiv;
     - „Comenzi mobilă → Configurare → Motive refuz” (Manager).
+12. **Fereastra „Client nou”** (din câmpul „Client” al comenzii, fără creare rapidă): Nume, Tip client (obligatoriu), Telefon (obligatoriu), IDNO (doar la PJ), email, adresa. Salvarea creează clientul și îl pune pe comandă. Pe comenzile PF nu apar butoanele „Creează factura” (R14).
 
 ---
 
@@ -429,6 +435,11 @@ Toate regulile se aplică **pe server**, deci și la drag-and-drop în kanban, l
 - [ ] Când se aplică „Refuzate de peste X luni”, atunci apar doar ofertele refuzate de mai mult de X luni (X din setări, implicit 6).
 
 ### Configurare (Odoo 20)
+- [ ] Când Vânzări scrie un nume nou în „Client” pe o comandă, atunci nu se creează un contact gol, ci se deschide fereastra „Client nou”. Fără telefon sau fără Tip client, fereastra nu se salvează. Cu ele, clientul se pune pe comandă și comanda se salvează.
+- [ ] Când comanda e salvată pentru un client fără telefon sau fără Tip client, atunci mesajul spune ce lipsește și la ce client.
+- [ ] Când se creează o factură de avans și apoi factura finală pentru o comandă PJ cu IDNO, atunci ambele se postează în jurnalul de vânzări, în MDL, fără taxe.
+- [ ] Când comanda e a unui client PF, atunci butoanele „Creează factura” nu apar, iar facturarea încercată pe altă cale e refuzată (R14).
+- [ ] Când se deschide lista de taxe, atunci taxele generice (US) sunt arhivate, compania nu are taxe implicite, iar produsele noi nu primesc taxe.
 - [ ] Când se creează o comandă nouă în baza clientului, atunci moneda e MDL, iar „Adresa apartamentului” e vizibilă pentru Manager și Vânzări fără nicio setare manuală.
 - [ ] Când se deschide Vânzări → Setări, atunci „Semnătură online” e dezactivată, iar ofertele noi nu cer semnătură online.
 - [ ] Când Producția sau Montatorul se autentifică, atunci nu au meniul Contacte și nu pot citi contactele clienților.
@@ -458,9 +469,10 @@ Toate regulile se aplică **pe server**, deci și la drag-and-drop în kanban, l
 |---|---|---|
 | R13 – oferta refuzată (model motive, asistent, redeschidere, filtre, pivot, setare, teste) | 4–6 | 1 200–1 800 |
 | Diferențe Odoo 20: „Tip client” + IDNO în `vat`, configurarea companiei (MDL, semnătură online, adrese client), Producție/Montator „light” | 2–4 | 600–1 200 |
-| **Total consumat din buffer** | **6–10** | **1 800–3 000** |
+| Client nou din comandă (fereastră, R10 clar), fără TVA (taxe generice), R14 (fără factură PF), „Creare contacte” pentru Vânzări | 2–3 | 600–900 |
+| **Total consumat din buffer** | **8–13** | **2 400–3 900** |
 
-Totalul etapei 1 rămâne **81–117 ore (24 300–35 100 MDL)**, dar bufferul disponibil scade de la 11–15 ore la **1–9 ore**. **Decizia finală (din buffer sau ofertă suplimentară) aparține Liliei.** Impactul variantei A pentru foaia de montaj se evaluează înainte de pasul 3.
+Totalul etapei 1 rămâne **81–117 ore (24 300–35 100 MDL)**, dar bufferul disponibil scade de la 11–15 ore la **0–7 ore** (în scenariul pesimist bufferul e consumat aproape integral). **Decizia finală (din buffer sau ofertă suplimentară) aparține Liliei.** Impactul variantei A pentru foaia de montaj se evaluează înainte de pasul 3.
 
 **Opțional / etape următoare:**
 - e-Factura API semi-automatizat: preliminar 24–40 ore (7 200–12 000 MDL), doar dacă volumul de facturi PJ crește.

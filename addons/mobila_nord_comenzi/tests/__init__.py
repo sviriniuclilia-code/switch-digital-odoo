@@ -5,3 +5,5 @@ from . import test_import
 from . import test_configurare
 from . import test_contacte
 from . import test_refuz
+from . import test_client_nou
+from . import test_facturare

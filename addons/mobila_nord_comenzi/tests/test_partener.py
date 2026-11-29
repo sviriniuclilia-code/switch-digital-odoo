@@ -38,7 +38,7 @@ class TestPartener(MobilaNordCommon):
 
     def test_r10_comanda_fara_telefon(self):
         fara_tel = self.env["res.partner"].create({"name": "Client Fără Telefon", "tip_client": "pf"})
-        with self.assertRaisesRegex(ValidationError, "nu are telefon"):
+        with self.assertRaisesRegex(ValidationError, "lipsesc: telefonul"):
             self._comanda(client=fara_tel)
         fara_tel.phone = TELEFON_FICTIV
         self.assertTrue(self._comanda(client=fara_tel))

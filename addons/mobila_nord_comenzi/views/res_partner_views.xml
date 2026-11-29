@@ -18,6 +18,34 @@
         </field>
     </record>
 
+    <!-- Fereastra „Client nou”, deschisă din câmpul „Client” al comenzii -->
+    <record id="view_partner_form_client_nou" model="ir.ui.view">
+        <field name="name">res.partner.form.client_nou</field>
+        <field name="model">res.partner</field>
+        <field name="priority">99</field>
+        <field name="arch" type="xml">
+            <form string="Client nou">
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="name" required="1" placeholder="Nume și prenume / denumirea firmei"/>
+                            <field name="tip_client" widget="radio" options="{'horizontal': true}" required="1"/>
+                            <field name="phone" widget="phone" required="1" placeholder="+373 ..."/>
+                            <field name="vat" string="IDNO" invisible="tip_client != 'pj'"
+                                   placeholder="13 cifre (obligatoriu pentru factură)"/>
+                            <field name="email" widget="email"/>
+                        </group>
+                        <group string="Adresa">
+                            <field name="street" placeholder="Strada, nr., bloc, ap."/>
+                            <field name="city" placeholder="Localitatea"/>
+                            <field name="country_id" options="{'no_open': True, 'no_create': True}"/>
+                        </group>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
     <record id="view_res_partner_filter_inherit_mobila_nord" model="ir.ui.view">
         <field name="name">res.partner.search.mobila_nord</field>
         <field name="model">res.partner</field>

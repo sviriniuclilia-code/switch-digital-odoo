@@ -16,7 +16,9 @@ def configureaza_compania(env, companies=None):
     """Idempotent. Pentru companiile din Moldova:
     - țara fiscală MD și moneda MDL (planul generic pune US/USD), doar dacă nu există contabilitate;
     - listele de prețuri ale companiei în MDL;
-    - „Semnătură online” dezactivată (spec. 7.1), inclusiv pe ofertele deschise.
+    - „Semnătură online” dezactivată (spec. 7.1), inclusiv pe ofertele deschise;
+    - fără TVA (firma nu e plătitoare): fără taxe implicite pe companie, taxele planului
+      generic (US) arhivate, scoase de pe produse și de pe liniile comenzilor nefacturate.
     Pentru toți utilizatorii interni: adresele client vizibile pe comandă („Adresa apartamentului”).
     """
     md = env.ref("base.md")
@@ -51,11 +53,40 @@ def configureaza_compania(env, companies=None):
             ("require_signature", "=", True),
         ]).require_signature = False
 
+        _fara_taxe(env, company)
+
     # Echivalentul setării „Adrese client” (Facturare → Setări): toți utilizatorii interni
     group_user = env.ref("base.group_user")
     group_adrese = env.ref("account.group_delivery_invoice_address")
     if group_adrese not in group_user.implied_ids:
         group_user.write({"implied_ids": [(4, group_adrese.id)]})
+
+
+def _fara_taxe(env, company):
+    """Firma nu e plătitoare de TVA (spec. 4, note): nicio taxă pe vânzări/cumpărări.
+    La înregistrarea ca plătitor, TVA-ul se configurează separat (spec. 8)."""
+    company.write({"account_sale_tax_id": False, "account_purchase_tax_id": False})
+    Tax = env["account.tax"].with_context(active_test=False)
+    taxe = Tax.search([("company_id", "child_of", company.id)])
+    if not taxe:
+        return
+    produse = env["product.template"].with_context(active_test=False).search([
+        "|", ("taxes_id", "in", taxe.ids), ("supplier_taxes_id", "in", taxe.ids),
+    ])
+    for produs in produse:
+        produs.write({
+            "taxes_id": [(3, t.id) for t in produs.taxes_id & taxe],
+            "supplier_taxes_id": [(3, t.id) for t in produs.supplier_taxes_id & taxe],
+        })
+    # liniile comenzilor încă nefacturate (ex. S00006 în mobila_nord_dev)
+    linii = env["sale.order.line"].search([
+        ("company_id", "=", company.id), ("tax_ids", "in", taxe.ids),
+        ("order_id.state", "in", ("draft", "sent", "sale")), ("invoice_lines", "=", False),
+    ])
+    for linie in linii:
+        _logger.info("Mobila Nord: taxe scoase de pe %s / %s", linie.order_id.name, linie.product_id.display_name)
+        linie.tax_ids = [(3, t.id) for t in linie.tax_ids & taxe]
+    taxe.filtered("active").active = False
 
 
 def post_init_hook(env):
@@ -65,3 +96,6 @@ def post_init_hook(env):
 def uninstall_hook(env):
     """La dezinstalare, eticheta câmpului vat pentru Moldova revine la cea standard (goală în `base`)."""
     env.ref("base.md").vat_label = False
+    env.ref("sales_team.group_sale_salesman").write({
+        "implied_ids": [(3, env.ref("base.group_partner_manager").id)],
+    })
