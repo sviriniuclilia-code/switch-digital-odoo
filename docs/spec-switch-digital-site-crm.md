@@ -153,8 +153,8 @@ Textul juridic îl furnizează Switch Digital; în implementare se pune un text 
 - **Q3. Atribuire:** în echipa de vânzări, nerepartizat (fără responsabil).
 - **Q4. Tip:** oportunitate direct în pipeline.
 - **Q5. Retrimitere:** manual din `/admin` + automat la 15 minute (Vercel Cron).
-- **Q6. Producție:** **încă deschisă.** Se implementează și se testează local; publicarea integrării așteaptă decizia de găzduire Odoo.
-  Notă: Odoo Online nu permite module proprii, dar pentru această integrare nu e nevoie de unul, deci ar funcționa și acolo.
+- **Q6. Producție:** **decisă (2026-11-29):** Odoo 20 Community pe un server Oracle Cloud Always Free (ARM, 1 OCPU / 6 GB), cu Caddy pentru HTTPS și backup zilnic criptat pe Google Drive. Criteriu: cost minim (0 lei). Ghid: `docs/server-oracle.md`.
+  Notă: Odoo Online nu e o variantă pe planurile gratuit și Standard, pentru că API-ul extern e inclus doar în planul Custom.
 
 ## Configurare Odoo `dev` (2026-11-26)
 Valori pentru variabilele de mediu ale site-ului în dezvoltare locală (ID-urile diferă pe alte baze, deci se recitesc în producție):

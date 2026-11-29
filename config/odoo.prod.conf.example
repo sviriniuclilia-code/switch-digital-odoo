@@ -1,0 +1,21 @@
+[options]
+; Configurare de PRODUCȚIE. Nu se editează aici: scripts/install_server.sh creează din acest
+; șablon fișierul config/odoo.prod.conf (care nu se urcă în git), cu parola generată pe server.
+addons_path = /mnt/extra-addons
+data_dir = /var/lib/odoo
+; Ascultă în rețeaua Docker; din internet se ajunge doar prin Caddy
+http_interface = 0.0.0.0
+; Odoo stă în spatele lui Caddy (HTTPS): ia adresa și protocolul din antetele proxy-ului
+proxy_mode = True
+; Fără managerul de baze de date în interfață și doar baza de producție
+list_db = False
+dbfilter = ^__DB_NAME__$
+admin_passwd = __ADMIN_PASSWD__
+; Server mic (1 OCPU, 6 GB): 2 procese web + 1 pentru sarcini programate
+workers = 2
+max_cron_threads = 1
+limit_memory_soft = 671088640
+limit_memory_hard = 805306368
+limit_time_cpu = 120
+limit_time_real = 240
+log_level = warn

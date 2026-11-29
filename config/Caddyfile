@@ -1,0 +1,11 @@
+# HTTPS automat (Let's Encrypt) în fața lui Odoo. Domeniul vine din .env (ODOO_DOMAIN).
+{$ODOO_DOMAIN} {
+	encode gzip
+	# Chat-ul și notificările Odoo (websocket) rulează pe portul 8072 când workers > 0
+	reverse_proxy /websocket odoo:8072
+	reverse_proxy odoo:8069
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+}

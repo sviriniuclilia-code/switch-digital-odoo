@@ -1,0 +1,51 @@
+# Producție (serverul Oracle Cloud). Pe server, fișierul .env din rădăcină conține
+# COMPOSE_FILE=docker-compose.prod.yml, deci toate comenzile `docker compose ...`
+# din ghiduri și scripturi folosesc automat acest fișier, nu pe cel de dezvoltare.
+# Se creează cu scripts/install_server.sh (vezi docs/server-oracle.md).
+services:
+  db:
+    image: postgres:${POSTGRES_VERSION:-17}
+    environment:
+      POSTGRES_DB: postgres
+      POSTGRES_USER: ${DB_USER:?lipseste DB_USER in .env}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?lipseste DB_PASSWORD in .env}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    restart: unless-stopped
+
+  odoo:
+    image: odoo:${ODOO_VERSION:-20}
+    depends_on:
+      - db
+    environment:
+      HOST: db
+      USER: ${DB_USER}
+      PASSWORD: ${DB_PASSWORD}
+    volumes:
+      - ./config/odoo.prod.conf:/etc/odoo/odoo.conf:ro
+      - ./addons:/mnt/extra-addons:ro
+      - ./addons-oca:/mnt/oca-addons:ro
+      - odoo-data:/var/lib/odoo
+    restart: unless-stopped
+    # Fără porturi publicate: Odoo se vede din internet doar prin Caddy (HTTPS).
+
+  caddy:
+    image: caddy:2
+    depends_on:
+      - odoo
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      ODOO_DOMAIN: ${ODOO_DOMAIN:?lipseste ODOO_DOMAIN in .env}
+    volumes:
+      - ./config/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    restart: unless-stopped
+
+volumes:
+  db-data:
+  odoo-data:
+  caddy-data:
+  caddy-config:

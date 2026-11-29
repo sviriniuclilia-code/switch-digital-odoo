@@ -15,9 +15,11 @@ Bifează pe măsură ce avansezi. Ordinea contează: site-ul se publică ultimul
       în Odoo local → logat ca `site-web-api` → Preferințe → Securitatea contului → șterge cheia.
 
 ## 1. Odoo de producție
-Odoo trebuie să fie accesibil public prin **HTTPS** (VPS, Odoo.sh etc.; decizia Q6 din specificație).
-Odoo Online merge și el, pentru că integrarea nu folosește module proprii, dar acolo scriptul de mai jos
-nu se poate rula și pașii 1.2–1.3 se fac manual din interfață.
+Odoo trebuie să fie accesibil public prin **HTTPS**. Decizia Q6: server gratuit **Oracle Cloud Always Free**,
+instalat după [`server-oracle.md`](server-oracle.md). Scriptul `scripts/install_server.sh` face automat
+pașii 1.1–1.3 de mai jos; dacă l-ai folosit, treci direct la pasul 1.4.
+Odoo Online **nu** e o alternativă pe planurile gratuit și Standard: API-ul extern, prin care site-ul trimite
+lead-urile, există doar pe planul Custom.
 
 1. [ ] Modulul **CRM** instalat în baza de producție.
 2. [ ] Rulează scriptul de configurare pe server, în folderul proiectului (înlocuiește `<baza>`):

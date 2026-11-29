@@ -9,3 +9,6 @@ __pycache__/
 # OCA: modulele se descarcă separat (vezi README), nu se urcă în repo
 addons-oca/*
 !addons-oca/.gitkeep
+
+# Producție: generat pe server de scripts/install_server.sh (conține parola master)
+config/odoo.prod.conf
