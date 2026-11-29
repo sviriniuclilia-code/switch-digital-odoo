@@ -24,21 +24,38 @@ Discuțiile de business, ofertele și specificațiile se fac în aplicația Clau
 6. Înainte să scrii cod nou, verifică dacă Odoo standard sau un modul OCA acoperă deja nevoia și spune.
 7. Fără date reale de client în repo (nume de persoane, IDNP, conturi bancare). Folosește date fictive.
 8. Nu schimba versiunea Odoo, imaginile Docker sau structura repo-ului fără să întrebi.
+9. **O bază locală pe client.** Fiecare client are baza lui locală `<client>_dev` (ex. `mobila_nord_dev`),
+   creată fără date demo, cu limba, țara și moneda clientului. Modulele `<client>_*` se instalează,
+   se actualizează și se verifică manual **doar** în baza clientului.
+   Baza `dev` e doar pentru modulele `switch_digital_*`: nu instala acolo module de client.
+   Testele automate rulează în continuare în baze separate `test_<modul>`.
 
 ## Comenzi (rulează din rădăcina repo-ului)
 ```bash
 docker compose up -d                                   # pornește Odoo + PostgreSQL
 docker compose logs -f odoo                            # urmărește logurile
-# instalează / actualizează un modul în baza "dev"
+# instalează / actualizează un modul switch_digital_* în baza "dev"
 docker compose run --rm odoo odoo -d dev -i <modul> --stop-after-init
 docker compose run --rm odoo odoo -d dev -u <modul> --stop-after-init
+# baza unui client nouă (o singură dată; fără demo; ex. Moldova, română)
+# (odoo db nu acceptă argumentele adăugate de entrypoint, de aceea --entrypoint odoo)
+docker compose run --rm --entrypoint odoo odoo db -c /etc/odoo/odoo.conf --db_host db -r odoo -w odoo \
+  init <client>_dev --language ro_RO --country MD
+# instalează / actualizează un modul de client în baza clientului
+docker compose run --rm odoo odoo -d <client>_dev -i <client>_<modul> --stop-after-init
+docker compose run --rm odoo odoo -d <client>_dev -u <client>_<modul> --stop-after-init
 # rulează testele unui modul într-o bază separată
 docker compose run --rm odoo odoo -d test_<modul> -i <modul> --test-tags /<modul> --stop-after-init
 # modul nou (schelet generat de Odoo)
 docker compose run --rm odoo odoo scaffold <modul> /mnt/extra-addons
 docker compose down                                    # oprește (datele rămân în volume)
 ```
-Interfața: http://localhost:8069 (sau portul din `.env`).
+Interfața: http://localhost:8069 (sau portul din `.env`); alegi baza (`dev` sau `<client>_dev`) la autentificare.
+
+| Client | Baza locală | Module |
+|---|---|---|
+| Switch Digital (intern) | `dev` | `switch_digital_*` |
+| Mobila Nord | `mobila_nord_dev` | `mobila_nord_*` |
 
 ## Definiția „gata”
 - Modulul se instalează și se actualizează fără erori sau warning-uri noi în log.

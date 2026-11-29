@@ -82,7 +82,7 @@
 | `base_automation` | Prezent, licență LGPL-3 (Community) | Activitățile automate se livrează ca reguli `noupdate="1"` |
 | Stările `account.payment` | `draft`, `paid`, `reconciled`, `canceled`, `rejected` (nu mai există `in_process`) | „Achitat” numără **`paid` și `reconciled`**, la încasări și la restituiri. `draft`, `canceled`, `rejected` nu se numără |
 | `phone` / `mobile` | Pe `res.partner` există doar `phone` | R10 verifică `phone` (al contactului sau al firmei lui) |
-| Istoric câmpuri (tracking) | Valorile urmărite se salvează doar cu modulul standard `mail_tracking` (LGPL-3) | `mobila_nord_comenzi` depinde de `mail_tracking`, ca R9 să fie îndeplinită |
+| Istoric câmpuri (tracking) | Nucleul `mail` scrie modificările câmpurilor urmărite direct în mesajul din istoric (șablonul `mail.mail_tracking_template`). Modulul separat `mail_tracking` (Odoo S.A.) doar le stochează și structurat, în `mail.tracking.value` | R9 se bazează pe `mail`; **`mail_tracking` nu se folosește** |
 | Drepturi | `ir.access.csv` unește drepturile și regulile pe înregistrare: rândurile cu grup dau permisiuni, cele fără grup restricționează | Folosit pentru rolurile din secțiunea 3 |
 
 **De ce încasările se leagă direct de comandă și nu doar de factură.** Pentru persoanele fizice nu există factură în Odoo (documentul fiscal e bonul de la casa de marcat). Avansul trebuie totuși să apară pe comandă ca să funcționeze regula de 50%. Așa că fiecare încasare, de la PF sau PJ, se leagă de comandă, iar „Achitat” se calculează din încasări. La PJ, încasarea se poate lega în plus de factură, ca de obicei.

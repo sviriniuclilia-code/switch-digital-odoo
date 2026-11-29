@@ -44,11 +44,31 @@ La pasul 4, în output trebuie să vezi că testele au rulat fără `FAIL` sau `
 Apoi deschide **http://localhost:8069**, alege baza `dev` și intră cu `admin` / `admin`.
 Ar trebui să vezi meniul **Switch Digital → Note**. Creează o notă și apasă „Marchează finalizat”.
 
+## Baze de date locale
+Fiecare client are **baza lui locală** `<client>_dev`. Baza `dev` e doar pentru modulele `switch_digital_*`.
+
+| Client | Baza locală | Module |
+|---|---|---|
+| Switch Digital (intern) | `dev` | `switch_digital_*` |
+| Mobila Nord | `mobila_nord_dev` | `mobila_nord_*` |
+
+Baza unui client nou se creează o singură dată, fără date demo, cu limba și țara clientului
+(moneda vine din țară, ex. MD → MDL):
+```bash
+# odoo db nu acceptă argumentele adăugate de entrypoint, de aceea --entrypoint odoo
+docker compose run --rm --entrypoint odoo odoo db -c /etc/odoo/odoo.conf --db_host db -r odoo -w odoo \
+  init mobila_nord_dev --language ro_RO --country MD
+docker compose run --rm odoo odoo -d mobila_nord_dev -i mobila_nord_comenzi --stop-after-init
+```
+Te autentifici cu `admin` / `admin` (doar local) și alegi baza la autentificare.
+
 ## Lucru zilnic
 ```bash
 docker compose up -d                       # pornești
 docker compose logs -f odoo                # urmărești logurile (Ctrl+C ca să ieși)
-docker compose run --rm odoo odoo -d dev -u switch_digital_base --stop-after-init   # după modificări în cod
+# după modificări în cod: actualizezi modulul în baza lui
+docker compose run --rm odoo odoo -d dev -u switch_digital_base --stop-after-init               # intern
+docker compose run --rm odoo odoo -d mobila_nord_dev -u mobila_nord_comenzi --stop-after-init   # client
 docker compose restart odoo                # repornire rapidă
 docker compose down                        # oprești (datele rămân)
 ```
