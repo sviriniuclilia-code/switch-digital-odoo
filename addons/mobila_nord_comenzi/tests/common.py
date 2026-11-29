@@ -129,8 +129,8 @@ class MobilaNordCommon(AccountTestInvoicingCommon):
         self.env.flush_all()
         self.env.cr.flush()
 
-    def _tracking(self, comanda, camp):
+    def _mesaje_tracking(self, comanda, text):
+        """Mesajele din istoric care conțin `text`. În Odoo 20, nucleul `mail` scrie
+        modificările urmărite direct în corpul mesajului (mail.mail_tracking_template)."""
         self._flush_tracking()
-        return self.env["mail.tracking.value"].sudo().search([
-            ("mail_message_id", "in", comanda.message_ids.ids), ("field_id.name", "=", camp),
-        ], order="id")
+        return comanda.message_ids.filtered(lambda m: text in (m.body or "")).sorted("id")

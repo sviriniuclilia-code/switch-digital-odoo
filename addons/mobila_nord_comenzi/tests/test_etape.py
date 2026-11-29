@@ -45,11 +45,11 @@ class TestEtape(MobilaNordCommon):
         comanda.with_user(self.user_manager).etapa_id = self.etapa["masurare"]
         self.assertEqual(comanda.etapa_id, self.etapa["masurare"])
         # R9 – schimbarea de etapă apare în istoric, cu autorul
-        ultimul = self._tracking(comanda, "etapa_id")[-1:]
-        self.assertTrue(ultimul, "schimbarea de etapă e în istoric")
-        self.assertEqual(ultimul.mail_message_id.author_id, self.user_manager.partner_id)
-        self.assertEqual(ultimul.old_value_char, "Proiect")
-        self.assertEqual(ultimul.new_value_char, "Măsurare")
+        mesaj = self._mesaje_tracking(comanda, "Etapă")[-1:]
+        self.assertTrue(mesaj, "schimbarea de etapă e în istoric")
+        self.assertEqual(mesaj.author_id, self.user_manager.partner_id)
+        self.assertIn("Proiect", mesaj.body)
+        self.assertIn("Măsurare", mesaj.body)
 
     def test_r2_inapoi_doar_cu_o_etapa(self):
         comanda = self._comanda()

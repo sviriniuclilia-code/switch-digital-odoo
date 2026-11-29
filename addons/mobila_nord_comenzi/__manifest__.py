@@ -6,7 +6,7 @@
     "author": "Switch Digital SRL",
     "website": "https://switchdigital.md",
     "license": "LGPL-3",
-    "depends": ["sale_management", "account", "mail", "mail_tracking"],
+    "depends": ["sale_management", "account", "mail"],
     "data": [
         "security/groups.xml",
         "security/ir.access.csv",
@@ -19,6 +19,7 @@
         "wizard/finalizare_rest_wizard_views.xml",
         "views/menus.xml",
     ],
+    "uninstall_hook": "uninstall_hook",
     "installable": True,
     "application": True,
 }
