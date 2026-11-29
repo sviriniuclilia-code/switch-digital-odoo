@@ -1,0 +1,417 @@
+import math
+
+from odoo import _, api, fields, models
+from odoo.exceptions import AccessError, UserError, ValidationError
+
+from .tools import (
+    GROUP_MANAGER,
+    GROUP_VANZARI,
+    fmt_ro,
+    is_import_initial,
+)
+
+# Stările de plată care intră în „Achitat” (Odoo 20). draft/canceled/rejected nu se numără.
+STARI_PLATA_ACHITAT = ("paid", "reconciled")
+
+# Câmpuri care se setează doar prin butoanele dedicate (sau la importul inițial de Administrator).
+CAMPURI_PROTEJATE = {
+    "exceptie_avans_aprobata",
+    "exceptie_avans_motiv",
+    "exceptie_avans_aprobat_de",
+    "exceptie_avans_data",
+    "finalizat_cu_rest",
+    "motiv_finalizare_cu_rest",
+    "data_finalizare",
+}
+
+
+class SaleOrder(models.Model):
+    _inherit = "sale.order"
+
+    # ---------------------------------------------------------------- etapă
+    etapa_id = fields.Many2one(
+        "mobila_nord.etapa",
+        string="Etapă",
+        required=True,
+        tracking=True,
+        index=True,
+        copy=False,
+        ondelete="restrict",
+        default=lambda self: self.env["mobila_nord.etapa"]._get_by_cod("masurare"),
+        group_expand="_read_group_etapa_ids",
+    )
+    etapa_cod = fields.Selection(related="etapa_id.cod", string="Cod etapă")
+    tip_mobila = fields.Selection(
+        [("bucatarie", "Bucătărie"), ("dulap", "Dulap"), ("altele", "Altele")],
+        string="Tip mobilă",
+        required=True,
+    )
+    tip_client = fields.Selection(
+        string="Tip client",
+        related="partner_id.commercial_partner_id.tip_client",
+        store=True,
+    )
+
+    # ------------------------------------------------------------- măsurare
+    masurator_id = fields.Many2one(
+        "res.users",
+        string="Măsurător",
+        compute="_compute_masurator_id",
+        store=True,
+        readonly=False,
+        domain=lambda self: [("all_group_ids", "in", self.env.ref(GROUP_VANZARI).id)],
+    )
+    data_masurare = fields.Datetime(string="Data măsurării")
+    dimensiuni = fields.Text(string="Dimensiuni")
+    poze_masurare_ids = fields.Many2many(
+        "ir.attachment",
+        "mobila_nord_sale_order_poze_masurare_rel",
+        "order_id",
+        "attachment_id",
+        string="Poze măsurare",
+    )
+
+    # -------------------------------------------------------- proiect, contract
+    fisiere_proiect_ids = fields.Many2many(
+        "ir.attachment",
+        "mobila_nord_sale_order_fisiere_proiect_rel",
+        "order_id",
+        "attachment_id",
+        string="Fișiere proiect",
+    )
+    contract_semnat_ids = fields.Many2many(
+        "ir.attachment",
+        "mobila_nord_sale_order_contract_semnat_rel",
+        "order_id",
+        "attachment_id",
+        string="Contract semnat",
+        help="Scanarea contractului olograf (PF) sau fișierul semnat din mSign (PJ). "
+        "Se păstrează fără termen de ștergere.",
+    )
+
+    # --------------------------------------------------- producție și montaj
+    termen_productie = fields.Date(string="Termen producție")
+    montator_id = fields.Many2one("res.users", string="Montator", tracking=True)
+    data_montaj = fields.Date(string="Data montajului")
+    poze_montaj_ids = fields.Many2many(
+        "ir.attachment",
+        "mobila_nord_sale_order_poze_montaj_rel",
+        "order_id",
+        "attachment_id",
+        string="Poze montaj",
+    )
+    nota_montaj = fields.Text(string="Notă montaj")
+
+    # ------------------------------------------------------------ excepții
+    exceptie_avans_aprobata = fields.Boolean(
+        string="Excepție de avans aprobată", readonly=True, copy=False, tracking=True
+    )
+    exceptie_avans_motiv = fields.Text(string="Motivul excepției de avans", readonly=True, copy=False)
+    exceptie_avans_aprobat_de = fields.Many2one(
+        "res.users", string="Excepție aprobată de", readonly=True, copy=False
+    )
+    exceptie_avans_data = fields.Datetime(string="Data aprobării excepției", readonly=True, copy=False)
+    data_finalizare = fields.Date(string="Data finalizării", readonly=True, copy=False, tracking=True)
+    finalizat_cu_rest = fields.Boolean(string="Finalizat cu rest", readonly=True, copy=False, tracking=True)
+    motiv_finalizare_cu_rest = fields.Text(
+        string="Motivul finalizării cu rest", readonly=True, copy=False
+    )
+
+    # ------------------------------------------------------------ încasări
+    incasare_ids = fields.One2many("account.payment", "comanda_id", string="Încasări")
+    suma_achitata = fields.Monetary(
+        string="Achitat", compute="_compute_achitat", store=True, compute_sudo=True
+    )
+    rest_de_plata = fields.Monetary(
+        string="Rest de plată", compute="_compute_achitat", store=True, compute_sudo=True
+    )
+    procent_achitat = fields.Float(
+        string="% achitat", compute="_compute_achitat", store=True, compute_sudo=True,
+        help="Stocat fără rotunjire: 49,995% nu trebuie să apară ca 50%.",
+    )
+    avans_insuficient = fields.Boolean(
+        string="Sub avansul minim",
+        compute="_compute_avans_insuficient",
+        help="Comanda are achitat mai puțin decât procentul minim al etapei Producție.",
+    )
+
+    # ------------------------------------------------------------ compute
+    @api.model
+    def _read_group_etapa_ids(self, etape, domain):
+        return self.env["mobila_nord.etapa"].search([])
+
+    @api.depends("user_id")
+    def _compute_masurator_id(self):
+        for order in self:
+            if not order.masurator_id:
+                order.masurator_id = order.user_id
+
+    @api.depends(
+        "amount_total",
+        "currency_id",
+        "incasare_ids.state",
+        "incasare_ids.amount",
+        "incasare_ids.payment_type",
+        "incasare_ids.currency_id",
+    )
+    def _compute_achitat(self):
+        for order in self:
+            total = 0.0
+            for plata in order.incasare_ids:
+                if plata.state not in STARI_PLATA_ACHITAT:
+                    continue
+                suma = plata.currency_id._convert(
+                    plata.amount,
+                    order.currency_id or plata.currency_id,
+                    order.company_id or self.env.company,
+                    plata.date or fields.Date.context_today(order),
+                )
+                total += suma if plata.payment_type == "inbound" else -suma
+            order.suma_achitata = total
+            order.rest_de_plata = order.amount_total - total
+            order.procent_achitat = (total / order.amount_total * 100.0) if order.amount_total else 0.0
+
+    @api.depends("procent_achitat", "amount_total")
+    def _compute_avans_insuficient(self):
+        minim = self.env["mobila_nord.etapa"]._get_by_cod("productie").procent_minim_achitat
+        for order in self:
+            order.avans_insuficient = order._sub_minim(minim)
+
+    # ------------------------------------------------------------ helpers
+    def _suma_minima(self, procent):
+        self.ensure_one()
+        return self.currency_id.round(self.amount_total * procent / 100.0)
+
+    def _procent_afisat(self):
+        """Procentul achitat trunchiat la 2 zecimale (nu rotunjit), pentru mesaje."""
+        self.ensure_one()
+        return math.floor(self.procent_achitat * 100 + 1e-6) / 100
+
+    def _sub_minim(self, procent):
+        """True dacă suma achitată e sub `procent` % din total."""
+        self.ensure_one()
+        if not procent:
+            return False
+        currency = self.currency_id or self.env.company.currency_id
+        return currency.compare_amounts(self.suma_achitata, self._suma_minima(procent)) < 0
+
+    def _este_manager(self):
+        return self.env.user.has_group(GROUP_MANAGER)
+
+    @api.model
+    def _etape_ordonate(self):
+        return self.env["mobila_nord.etapa"].sudo().search([])
+
+    # ------------------------------------------------------------ ORM
+    @api.model_create_multi
+    def create(self, vals_list):
+        import_initial = is_import_initial(self.env)
+        if not import_initial and not self.env.su:
+            prima = self._etape_ordonate()[:1]
+            for vals in vals_list:
+                protejate = CAMPURI_PROTEJATE & set(vals)
+                if protejate:
+                    raise AccessError(_(
+                        "Câmpurile de excepție și finalizare se completează doar prin butoanele dedicate."
+                    ))
+                if vals.get("etapa_id") and vals["etapa_id"] != prima.id:
+                    raise UserError(_(
+                        "O comandă nouă pornește întotdeauna în etapa „%(etapa)s”.", etapa=prima.name
+                    ))
+        orders = super().create(vals_list)
+        if import_initial:
+            for order in orders:
+                order.message_post(body=_("Importată inițial (etapa: %s).", order.etapa_id.name))
+        return orders
+
+    def write(self, vals):
+        import_initial = is_import_initial(self.env)
+        if not import_initial and not self.env.su and CAMPURI_PROTEJATE & set(vals):
+            raise AccessError(_(
+                "Câmpurile de excepție și finalizare se completează doar prin butoanele dedicate."
+            ))
+        if "etapa_id" not in vals or import_initial:
+            return super().write(vals)
+
+        etapa_noua = self.env["mobila_nord.etapa"].sudo().browse(vals["etapa_id"])
+        vechi = {order.id: order.etapa_id for order in self}
+        if etapa_noua.cod == "finalizat" and "data_finalizare" not in vals:
+            vals = dict(vals, data_finalizare=fields.Date.context_today(self))
+        res = super().write(vals)
+        for order in self:
+            etapa_veche = vechi[order.id]
+            if etapa_veche != etapa_noua:
+                order._verifica_tranzitie(etapa_veche, etapa_noua)
+                if etapa_veche.cod == "finalizat" and order.finalizat_cu_rest:
+                    order.sudo().write({"finalizat_cu_rest": False})
+        return res
+
+    # ------------------------------------------------------------ reguli
+    def _verifica_tranzitie(self, etapa_veche, etapa_noua):
+        """R1, R2, R8 (rol) și condițiile de intrare R3, R5, R6, R7. Se apelează după scriere:
+        o excepție anulează toată tranzacția."""
+        self.ensure_one()
+        etape = list(self._etape_ordonate())
+        pas = etape.index(etapa_noua) - etape.index(etapa_veche)
+
+        # R1 – doar etapa imediat următoare; R2 – înapoi doar Managerul, câte o etapă
+        if pas < 0:
+            if not self._este_manager():
+                raise UserError(_(
+                    "Doar Managerul poate muta o comandă la o etapă anterioară (%(din)s → %(spre)s).",
+                    din=etapa_veche.name, spre=etapa_noua.name,
+                ))
+            if pas != -1:
+                raise UserError(_("Managerul poate muta o comandă înapoi doar cu o etapă."))
+            return
+        if pas != 1:
+            raise UserError(_(
+                "Comanda poate avansa doar la etapa imediat următoare: din „%(din)s” urmează „%(urm)s”, nu „%(spre)s”.",
+                din=etapa_veche.name, urm=etape[etape.index(etapa_veche) + 1].name,
+                spre=etapa_noua.name,
+            ))
+
+        # R8 – cine poate avansa comenzile
+        if not self._poate_avansa(etapa_veche, etapa_noua):
+            raise AccessError(_(
+                "Nu aveți dreptul să mutați comanda din „%(din)s” în „%(spre)s”.",
+                din=etapa_veche.name, spre=etapa_noua.name,
+            ))
+
+        verificare = getattr(self, f"_verifica_intrare_{etapa_noua.cod}", None)
+        if verificare:
+            verificare(etapa_noua)
+
+    def _poate_avansa(self, etapa_veche, etapa_noua):
+        user = self.env.user
+        return user.has_group(GROUP_MANAGER) or user.has_group(GROUP_VANZARI)
+
+    def _verifica_intrare_proiect(self, etapa):
+        """R3 – ieșirea din Măsurare."""
+        lipsa = []
+        if not self.masurator_id:
+            lipsa.append(_("măsurătorul"))
+        if not (self.dimensiuni or "").strip():
+            lipsa.append(_("dimensiunile"))
+        if not self.poze_masurare_ids:
+            lipsa.append(_("cel puțin o poză de la măsurare"))
+        if lipsa:
+            raise ValidationError(_(
+                "Comanda %(comanda)s nu poate trece în Proiect. Lipsesc: %(lipsa)s.",
+                comanda=self.name, lipsa=", ".join(lipsa),
+            ))
+
+    def _verifica_intrare_productie(self, etapa):
+        """R5 – intrarea în Producție."""
+        if self.state != "sale":
+            raise ValidationError(_(
+                "Comanda %s nu poate intra în Producție: comanda nu este confirmată (contract semnat).",
+                self.name,
+            ))
+        if self.currency_id.is_zero(self.amount_total) or self.amount_total < 0:
+            raise ValidationError(_(
+                "Comanda %s nu poate intra în Producție: totalul comenzii trebuie să fie mai mare decât 0.",
+                self.name,
+            ))
+        minim = etapa.procent_minim_achitat
+        if self._sub_minim(minim) and not self.exceptie_avans_aprobata:
+            lipsa = self._suma_minima(minim) - self.suma_achitata
+            raise ValidationError(_(
+                "Comanda nu poate intra în Producție: achitat %(achitat)s%% din minim %(minim)s%%. "
+                "Mai trebuie încasat %(lipsa)s %(moneda)s sau aprobată o excepție.",
+                achitat=fmt_ro(self._procent_afisat()), minim=fmt_ro(minim),
+                lipsa=fmt_ro(lipsa), moneda=self.currency_id.name,
+            ))
+
+    def _verifica_intrare_montaj(self, etapa):
+        """R6 – intrarea în Montaj."""
+        if not self.montator_id:
+            raise ValidationError(_(
+                "Comanda %s nu poate intra în Montaj: alegeți montatorul.", self.name
+            ))
+        self._verifica_procent_generic(etapa)
+
+    def _verifica_intrare_finalizat(self, etapa):
+        """R7 – intrarea în Finalizat."""
+        if self._sub_minim(etapa.procent_minim_achitat) and not self.finalizat_cu_rest:
+            rest = fmt_ro(self.rest_de_plata)
+            if self._este_manager():
+                raise ValidationError(_(
+                    "Comanda %(comanda)s are rest de plată %(rest)s %(moneda)s. Pentru a o finaliza cu rest, "
+                    "folosiți butonul „Finalizează cu rest” și completați motivul.",
+                    comanda=self.name, rest=rest, moneda=self.currency_id.name,
+                ))
+            raise ValidationError(_(
+                "Comanda %(comanda)s nu poate fi finalizată: mai este de încasat %(rest)s %(moneda)s.",
+                comanda=self.name, rest=rest, moneda=self.currency_id.name,
+            ))
+
+    def _verifica_intrare_masurare(self, etapa):
+        self._verifica_procent_generic(etapa)
+
+    def _verifica_procent_generic(self, etapa):
+        if self._sub_minim(etapa.procent_minim_achitat):
+            raise ValidationError(_(
+                "Comanda %(comanda)s nu poate intra în %(etapa)s: achitat %(achitat)s%% din minim %(minim)s%%.",
+                comanda=self.name, etapa=etapa.name,
+                achitat=fmt_ro(self._procent_afisat()), minim=fmt_ro(etapa.procent_minim_achitat),
+            ))
+
+    # R4 – confirmare doar cu contract semnat
+    def _confirmation_error_message(self):
+        error = super()._confirmation_error_message()
+        if error:
+            return error
+        if not self.contract_semnat_ids:
+            return _(
+                "Comanda %s nu poate fi confirmată: încărcați contractul semnat la „Contract semnat”.",
+                self.name,
+            )
+        return False
+
+    # R10 – clientul trebuie să aibă telefon și „Tip client”
+    @api.constrains("partner_id")
+    def _check_client_mobila(self):
+        for order in self:
+            partner = order.partner_id.sudo()
+            if not (partner.phone or partner.commercial_partner_id.phone):
+                raise ValidationError(_(
+                    "Comanda nu poate fi salvată: clientul %s nu are telefon.", partner.display_name
+                ))
+            if not partner.commercial_partner_id.tip_client:
+                raise ValidationError(_(
+                    "Comanda nu poate fi salvată: completați „Tip client” (persoană fizică / juridică) "
+                    "pentru %s.", partner.commercial_partner_id.display_name,
+                ))
+
+    # ------------------------------------------------------------ acțiuni
+    def action_urmatoarea_etapa(self):
+        for order in self:
+            etape = list(self._etape_ordonate())
+            idx = etape.index(order.etapa_id)
+            if idx + 1 >= len(etape):
+                raise UserError(_("Comanda %s este deja în ultima etapă.", order.name))
+            order.etapa_id = etape[idx + 1]
+        return True
+
+    def action_deschide_exceptie_avans(self):
+        self.ensure_one()
+        return {
+            "type": "ir.actions.act_window",
+            "name": _("Aprobă excepția de avans"),
+            "res_model": "mobila_nord.exceptie.avans.wizard",
+            "view_mode": "form",
+            "target": "new",
+            "context": {"default_comanda_id": self.id},
+        }
+
+    def action_deschide_finalizare_rest(self):
+        self.ensure_one()
+        return {
+            "type": "ir.actions.act_window",
+            "name": _("Finalizează cu rest"),
+            "res_model": "mobila_nord.finalizare.rest.wizard",
+            "view_mode": "form",
+            "target": "new",
+            "context": {"default_comanda_id": self.id},
+        }

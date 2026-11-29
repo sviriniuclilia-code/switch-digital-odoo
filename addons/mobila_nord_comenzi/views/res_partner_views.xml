@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_partner_form_inherit_mobila_nord" model="ir.ui.view">
+        <field name="name">res.partner.form.mobila_nord</field>
+        <field name="model">res.partner</field>
+        <field name="inherit_id" ref="base.view_partner_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//div[@name='identifiers']" position="before">
+                <field name="tip_client" widget="radio" options="{'horizontal': true}"
+                       required="not parent_id" readonly="parent_id"/>
+            </xpath>
+            <xpath expr="//label[@for='vat']" position="attributes">
+                <attribute name="string">IDNO</attribute>
+            </xpath>
+            <field name="vat" position="attributes">
+                <attribute name="placeholder">13 cifre, ex. 1000000000000</attribute>
+            </field>
+        </field>
+    </record>
+
+    <record id="view_res_partner_filter_inherit_mobila_nord" model="ir.ui.view">
+        <field name="name">res.partner.search.mobila_nord</field>
+        <field name="model">res.partner</field>
+        <field name="inherit_id" ref="base.view_res_partner_filter"/>
+        <field name="arch" type="xml">
+            <xpath expr="//search" position="inside">
+                <filter name="filter_pf" string="Persoane fizice" domain="[('tip_client', '=', 'pf')]"/>
+                <filter name="filter_pj" string="Persoane juridice" domain="[('tip_client', '=', 'pj')]"/>
+            </xpath>
+        </field>
+    </record>
+</odoo>

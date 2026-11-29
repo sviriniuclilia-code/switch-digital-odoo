@@ -7,7 +7,7 @@
 | **Sursa** | Call cu clientul 25.11.2026 + răspunsurile și clarificările clientului 29.11.2026 |
 | **Etapă** | Etapa 1 (pornire în ianuarie 2027) |
 | **Modul propus** | `mobila_nord_comenzi` (specific clientului) |
-| **Stare** | Draft v4 – răspunsurile clientului integrate; de validat final cu clientul |
+| **Stare** | Draft v4.1 – răspunsurile clientului integrate + diferențele Odoo 20 verificate (secțiunea 2.1); de validat final cu clientul |
 
 ---
 
@@ -49,7 +49,7 @@
 | Nevoie | Soluție | Tip |
 |---|---|---|
 | Clienți persoane fizice (nume, telefon, adresa apartamentului) | **Contacte** (`res.partner`, tip „Persoană”) + adresa de livrare pe comandă (**Vânzări → Setări → Adrese client**, `partner_shipping_id`), etichetată „Adresa apartamentului” | Standard + redenumire etichetă |
-| Clienți persoane juridice (denumire, IDNO, adresă juridică, persoană de contact) | **Contacte** (tip „Companie”), câmpul standard pentru numărul de înregistrare al companiei, etichetat „IDNO”. De verificat în Odoo 20 numele exact al câmpului | Standard |
+| Clienți persoane juridice (denumire, IDNO, adresă juridică, persoană de contact) | **Contacte** + câmp nou „Tip client” (PF/PJ). IDNO în câmpul standard `vat`, etichetat „IDNO” (vezi 2.1) | Standard + **Custom** (Tip client) |
 | Comanda, oferta, prețul | **Vânzări** (`sale.order`) | Standard |
 | Preț pe unitate de măsură | Produse cu **unitate de măsură** (metru liniar, m², bucată) și preț pe unitate. Vânzătorul introduce cantitățile din măsurători | Standard (configurare) |
 | Contract tipărit pentru semnare | Raportul standard de ofertă/comandă, în română, cu blocul de condiții | Standard |
@@ -58,18 +58,32 @@
 | Legarea încasării de comandă (și fără factură, pentru PF) | Câmp nou „Comandă” pe plată + asistent „Încasează” pe comandă | **Custom** |
 | Nr. bon fiscal / confirmare de plată pe încasarea de la PF | Câmpuri noi pe plată | **Custom** |
 | Confirmarea primirii numerarului din teren | Câmpuri noi pe plată + buton „Confirmă primirea” + listă „Numerar teren de primit” | **Custom** |
-| Facturi PJ | **Facturare**: factură din comandă (inclusiv factură de avans, dacă se cere), fără TVA cât timp firma nu e plătitoare | Standard. Localizare Moldova (`l10n_md`) în Odoo 20: de verificat. Dacă nu există, plan de conturi generic + configurare manuală |
+| Facturi PJ | **Facturare**: factură din comandă (inclusiv factură de avans, dacă se cere), fără TVA cât timp firma nu e plătitoare | Standard. `l10n_md` **nu există** în Odoo 20: plan de conturi generic + configurare manuală |
 | Etape Măsurare → … → Finalizat | Câmp nou „Etapă” pe comandă + kanban pe etape | **Custom** |
 | Poze și dimensiuni la Măsurare | Câmpuri noi pe comandă | **Custom** |
 | Blocare Producție fără 50% achitat + excepție aprobată de Manager | Validare la schimbarea etapei (și la drag-and-drop) + buton „Aprobă excepția de avans”, cu motiv | **Custom** |
 | Achitat / rest de plată pe comandă | Câmpuri calculate și stocate din încasările legate de comandă | **Custom** |
 | Foaia de montaj pentru teren | Vedere restrânsă + raport PDF „Foaie de montaj” | **Custom** |
 | Tablou „comenzi pe etape + sumă neachitată” | Vederi standard kanban / listă / pivot / grafic pe câmpurile custom. *Tablourile Spreadsheet sunt Enterprise* | Standard (vederi) + Custom (câmpuri) |
-| Activitate automată pentru responsabil la intrarea în etapă | **Reguli de automatizare** (`base_automation`), configurate fără cod. De verificat în Odoo 20 că modulul rămâne în Community | Standard |
+| Activitate automată pentru responsabil la intrarea în etapă | **Reguli de automatizare** (`base_automation`, Community LGPL-3 în Odoo 20, verificat), livrate ca date ale modulului cu `noupdate="1"` | Standard |
 | Import comenzi în curs din Excel | Import standard Odoo | Standard |
 | e-Factura pentru facturi PJ | Manual: factura se emite în Odoo, iar contabilul o introduce în e-Factura (vezi 7.3) | Fără dezvoltare în etapa 1 |
 
 **OCA.** Un modul OCA de etape pe `sale.order` ar putea acoperi etapele, dar nu am confirmat că există pe 20.0 (**de verificat portarea pe 20.0**). Logica de avans, încasările din teren și foaia de montaj rămân custom oricum. Recomandarea pentru etapa 1 este un singur modul custom, `mobila_nord_comenzi`.
+
+### 2.1 Diferențe Odoo 20 (verificate în containerul `odoo:20`, versiunea 20.0-20261123, 29.11.2026)
+
+| Punct | Ce am găsit în Odoo 20 | Decizie |
+|---|---|---|
+| `company_registry` | Nu mai există. Identificatorii suplimentari sunt în `additional_identifiers` (JSON), fără intrare pentru Moldova | **IDNO în câmpul standard `vat`**, etichetat „IDNO” (și `vat_label` = „IDNO” pentru țara Moldova). Pentru Moldova nu există validare de format TVA (nici modul `stdnum`), iar VIES e doar în modulul opțional `l10n_eu_account_vies`, neinstalat: un IDNO de 13 cifre se salvează neschimbat |
+| Persoană / Companie | Comutatorul a dispărut. `is_company` se calculează automat: contact principal cu `vat` completat | Câmp nou **„Tip client”** (PF/PJ) pe `res.partner`, obligatoriu pe contactul principal; persoanele de contact ale unei firme îl moștenesc. `is_company` = „Tip client” == PJ pe contactul principal (suprascriere minimă) |
+| Cod TVA al clienților PJ | – | Dacă pe viitor e nevoie de codul TVA al clienților PJ plătitori, devine un **câmp separat** de IDNO |
+| `l10n_md` | Nu există (doar `l10n_ro`, `l10n_ua`) | Plan de conturi generic + configurare manuală |
+| `base_automation` | Prezent, licență LGPL-3 (Community) | Activitățile automate se livrează ca reguli `noupdate="1"` |
+| Stările `account.payment` | `draft`, `paid`, `reconciled`, `canceled`, `rejected` (nu mai există `in_process`) | „Achitat” numără **`paid` și `reconciled`**, la încasări și la restituiri. `draft`, `canceled`, `rejected` nu se numără |
+| `phone` / `mobile` | Pe `res.partner` există doar `phone` | R10 verifică `phone` (al contactului sau al firmei lui) |
+| Istoric câmpuri (tracking) | Valorile urmărite se salvează doar cu modulul standard `mail_tracking` (LGPL-3) | `mobila_nord_comenzi` depinde de `mail_tracking`, ca R9 să fie îndeplinită |
+| Drepturi | `ir.access.csv` unește drepturile și regulile pe înregistrare: rândurile cu grup dau permisiuni, cele fără grup restricționează | Folosit pentru rolurile din secțiunea 3 |
 
 **De ce încasările se leagă direct de comandă și nu doar de factură.** Pentru persoanele fizice nu există factură în Odoo (documentul fiscal e bonul de la casa de marcat). Avansul trebuie totuși să apară pe comandă ca să funcționeze regula de 50%. Așa că fiecare încasare, de la PF sau PJ, se leagă de comandă, iar „Achitat” se calculează din încasări. La PJ, încasarea se poate lega în plus de factură, ca de obicei.
 
@@ -115,7 +129,7 @@ Cele 5 etape se creează din datele modulului. Doar Managerul le poate modifica.
 |---|---|---|---|---|
 | `sale.order` | `etapa_id` | Many2one → `mobila_nord.etapa` | Da | Implicit: Măsurare. Urmărit în istoric. Toate etapele apar în kanban, chiar goale |
 | | `tip_mobila` | Selection | Da | Bucătărie / Dulap / Altele |
-| | `tip_client` | Selection, calculat din client | – | Persoană fizică / Persoană juridică (din tipul contactului: Persoană / Companie) |
+| | `tip_client` | Selection, din client | – | Persoană fizică / Persoană juridică, din câmpul „Tip client” al contactului principal (vezi 2.1) |
 | | `masurator_id` | Many2one → `res.users` (grup Vânzări) | Da la ieșirea din Măsurare | Implicit: vânzătorul comenzii |
 | | `data_masurare` | Datetime | Nu | |
 | | `dimensiuni` | Text | Da la ieșirea din Măsurare | Text liber |
@@ -135,7 +149,7 @@ Cele 5 etape se creează din datele modulului. Doar Managerul le poate modifica.
 | | `finalizat_cu_rest` | Boolean | – | Bifat automat când Managerul închide comanda cu rest (R7) |
 | | `motiv_finalizare_cu_rest` | Text | Da dacă `finalizat_cu_rest` | |
 | | `incasare_ids` | One2many → `account.payment` (`comanda_id`) | – | Încasările legate de comandă |
-| | `suma_achitata` | Monetary (MDL), calculat, stocat | – | Suma încasărilor **postate** legate de comandă (încasări de la client minus restituiri) |
+| | `suma_achitata` | Monetary (MDL), calculat, stocat | – | Suma încasărilor **postate** (stările `paid`, `reconciled`) legate de comandă (încasări de la client minus restituiri) |
 | | `rest_de_plata` | Monetary (MDL), calculat, stocat | – | `amount_total` − `suma_achitata` |
 | | `procent_achitat` | Float, calculat, stocat | – | `suma_achitata` / `amount_total` × 100; 0 dacă totalul e 0 |
 
@@ -216,7 +230,7 @@ Toate regulile se aplică **pe server**, deci și la drag-and-drop în kanban, l
 - **R7 – Intrare în Finalizat.** În mod normal cere `procent_achitat` ≥ 100% (rest 0). **Excepție:** Managerul poate finaliza cu rest de plată doar completând un motiv. Comanda se marchează „Finalizat cu rest”, iar motivul apare în istoric. Ceilalți utilizatori nu pot finaliza o comandă cu rest.
 - **R8 – Restricții pe rol.** Fiecare rol face doar tranzițiile și modificările din secțiunea 3.
 - **R9 – Istoric.** Fiecare schimbare de etapă, fiecare încasare și fiecare confirmare de primire apar în istoricul comenzii (cine, când, ce).
-- **R10 – Date client obligatorii.** O comandă nu se poate salva dacă clientul nu are telefon. O factură către PJ nu se poate posta dacă clientul nu are IDNO.
+- **R10 – Date client obligatorii.** O comandă nu se poate salva dacă clientul nu are telefon (`phone`) sau „Tip client”. O factură către PJ nu se poate posta dacă clientul nu are IDNO (câmpul `vat`).
 - **R11 – Încasare.** Asistentul „Încasează” de pe comandă și orice încasare legată de comandă respectă:
   - **doar pe comenzi confirmate** (cu contract semnat). Pe comenzile în Măsurare sau Proiect butonul nu apare, iar o încasare legată de o comandă neconfirmată e refuzată;
   - suma trebuie să fie > 0 și ≤ restul de plată;

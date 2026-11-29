@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="etapa_view_list" model="ir.ui.view">
+        <field name="name">mobila_nord.etapa.list</field>
+        <field name="model">mobila_nord.etapa</field>
+        <field name="arch" type="xml">
+            <list editable="bottom" create="false" delete="false">
+                <field name="sequence" widget="handle"/>
+                <field name="name"/>
+                <field name="cod" readonly="1"/>
+                <field name="procent_minim_achitat"/>
+                <field name="fold"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="etapa_action" model="ir.actions.act_window">
+        <field name="name">Etape comenzi</field>
+        <field name="res_model">mobila_nord.etapa</field>
+        <field name="view_mode">list</field>
+    </record>
+</odoo>

@@ -1,0 +1,147 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Formular comandă: etape, măsurare, proiect, contract, producție și montaj, excepții -->
+    <record id="view_order_form_inherit_mobila_nord" model="ir.ui.view">
+        <field name="name">sale.order.form.mobila_nord</field>
+        <field name="model">sale.order</field>
+        <field name="inherit_id" ref="sale.view_order_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//header" position="inside">
+                <button name="action_urmatoarea_etapa" type="object" string="Următoarea etapă"
+                        invisible="etapa_cod == 'finalizat' or state == 'cancel'"/>
+                <button name="action_deschide_exceptie_avans" type="object" string="Aprobă excepția de avans"
+                        groups="mobila_nord_comenzi.group_manager"
+                        invisible="state != 'sale' or exceptie_avans_aprobata or not avans_insuficient or etapa_cod not in ('masurare', 'proiect')"/>
+                <button name="action_deschide_finalizare_rest" type="object" string="Finalizează cu rest"
+                        groups="mobila_nord_comenzi.group_manager"
+                        invisible="etapa_cod != 'montaj' or rest_de_plata &lt;= 0"/>
+            </xpath>
+            <xpath expr="//sheet" position="before">
+                <div class="px-3 pt-2">
+                    <field name="etapa_id" widget="statusbar" options="{'clickable': '1'}"
+                           readonly="state == 'cancel'"/>
+                </div>
+            </xpath>
+            <xpath expr="//group[@name='partner_details']" position="inside">
+                <field name="tip_client"/>
+                <field name="tip_mobila"/>
+            </xpath>
+            <field name="partner_shipping_id" position="attributes">
+                <attribute name="string">Adresa apartamentului</attribute>
+            </field>
+            <xpath expr="//notebook" position="inside">
+                <page string="Măsurare" name="mobila_masurare">
+                    <group>
+                        <group>
+                            <field name="masurator_id"/>
+                            <field name="data_masurare"/>
+                        </group>
+                    </group>
+                    <group string="Dimensiuni">
+                        <field name="dimensiuni" nolabel="1" colspan="2"
+                               placeholder="Ex.: perete A 3,20 m; înălțime 2,60 m; nișă frigider 0,62 m..."/>
+                    </group>
+                    <group string="Poze măsurare">
+                        <field name="poze_masurare_ids" widget="many2many_binary" nolabel="1" colspan="2"
+                               options="{'accepted_file_extensions': 'image/*'}"/>
+                    </group>
+                </page>
+                <page string="Proiect" name="mobila_proiect">
+                    <field name="fisiere_proiect_ids" widget="many2many_binary"/>
+                </page>
+                <page string="Contract" name="mobila_contract">
+                    <p class="text-muted">Contractul semnat: scanare sau poze (PF), fișierul din mSign (PJ). Se păstrează fără termen de ștergere.</p>
+                    <field name="contract_semnat_ids" widget="many2many_binary"
+                           options="{'accepted_file_extensions': 'image/*,application/pdf'}"/>
+                </page>
+                <page string="Producție și montaj" name="mobila_productie">
+                    <group>
+                        <group>
+                            <field name="termen_productie"/>
+                            <field name="montator_id"/>
+                            <field name="data_montaj"/>
+                        </group>
+                        <group>
+                            <field name="nota_montaj"/>
+                        </group>
+                    </group>
+                    <group string="Poze montaj">
+                        <field name="poze_montaj_ids" widget="many2many_binary" nolabel="1" colspan="2"
+                               options="{'accepted_file_extensions': 'image/*'}"/>
+                    </group>
+                </page>
+                <page string="Excepții" name="mobila_exceptii">
+                    <group>
+                        <group string="Avans">
+                            <field name="suma_achitata"/>
+                            <field name="rest_de_plata"/>
+                            <field name="procent_achitat" string="% achitat"/>
+                            <field name="avans_insuficient" invisible="1"/>
+                        </group>
+                        <group string="Excepție de avans">
+                            <field name="exceptie_avans_aprobata"/>
+                            <field name="exceptie_avans_motiv" invisible="not exceptie_avans_aprobata"/>
+                            <field name="exceptie_avans_aprobat_de" invisible="not exceptie_avans_aprobata"/>
+                            <field name="exceptie_avans_data" invisible="not exceptie_avans_aprobata"/>
+                        </group>
+                        <group string="Finalizare">
+                            <field name="data_finalizare"/>
+                            <field name="finalizat_cu_rest"/>
+                            <field name="motiv_finalizare_cu_rest" invisible="not finalizat_cu_rest"/>
+                        </group>
+                    </group>
+                </page>
+            </xpath>
+        </field>
+    </record>
+
+    <!-- Kanban pe etape (tabloul complet – sume pe coloane, marcaje – vine în pasul 4) -->
+    <record id="view_order_kanban_mobila_nord" model="ir.ui.view">
+        <field name="name">sale.order.kanban.mobila_nord</field>
+        <field name="model">sale.order</field>
+        <field name="priority">99</field>
+        <field name="arch" type="xml">
+            <kanban default_group_by="etapa_id" quick_create="false" sample="1">
+                <field name="currency_id"/>
+                <field name="etapa_cod"/>
+                <templates>
+                    <t t-name="card">
+                        <div class="d-flex justify-content-between">
+                            <field name="name" class="fw-bold"/>
+                            <field name="tip_client" class="badge text-bg-light"/>
+                        </div>
+                        <field name="partner_id"/>
+                        <div class="d-flex justify-content-between text-muted">
+                            <field name="tip_mobila"/>
+                            <field name="rest_de_plata" widget="monetary"/>
+                        </div>
+                    </t>
+                </templates>
+            </kanban>
+        </field>
+    </record>
+
+    <record id="view_sales_order_filter_inherit_mobila_nord" model="ir.ui.view">
+        <field name="name">sale.order.search.mobila_nord</field>
+        <field name="model">sale.order</field>
+        <field name="inherit_id" ref="sale.view_sales_order_filter"/>
+        <field name="arch" type="xml">
+            <xpath expr="//search" position="inside">
+                <field name="etapa_id"/>
+                <filter name="fara_anulate" string="Fără anulate" domain="[('state', '!=', 'cancel')]"/>
+                <filter name="group_etapa" string="Etapă" context="{'group_by': 'etapa_id'}"/>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="action_comenzi_mobila" model="ir.actions.act_window">
+        <field name="name">Comenzi mobilă</field>
+        <field name="res_model">sale.order</field>
+        <field name="view_mode">kanban,list,form</field>
+        <field name="view_ids" eval="[(5, 0, 0),
+            (0, 0, {'view_mode': 'kanban', 'view_id': ref('view_order_kanban_mobila_nord')}),
+            (0, 0, {'view_mode': 'list', 'view_id': ref('sale.view_order_tree')})]"/>
+        <field name="search_view_id" ref="sale.view_sales_order_filter"/>
+        <field name="context">{'search_default_fara_anulate': 1}</field>
+    </record>
+</odoo>
