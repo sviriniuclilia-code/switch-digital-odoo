@@ -236,14 +236,14 @@ class AccountPayment(models.Model):
         confirmate = self.filtered("primire_confirmata")
         for pay in confirmate:
             pay._mesaj_comanda(_("Confirmarea primirii anulată (confirmată anterior de %s)",
-                                 pay.primire_confirmata_de.name))
+                                 pay.primire_confirmata_de.name), cu_primire=False)
         confirmate.sudo().write({
             "primire_confirmata": False, "primire_confirmata_de": False, "primire_confirmata_data": False,
         })
         return True
 
     # ------------------------------------------------------------ R9
-    def _mesaj_comanda(self, titlu):
+    def _mesaj_comanda(self, titlu, cu_primire=True):
         """Istoric (R9) pe comandă și pe încasare; autorul e utilizatorul real (sudo păstrează uid)."""
         self.ensure_one()
         comanda = self.comanda_id.sudo()
@@ -254,7 +254,7 @@ class AccountPayment(models.Model):
         ]
         if self.nr_bon_fiscal:
             randuri.append(_("Bon fiscal: %s", self.nr_bon_fiscal))
-        if self.primire_confirmata:
+        if cu_primire and self.primire_confirmata:
             randuri.append(_("Primire confirmată de: %s", self.primire_confirmata_de.name))
         body = Markup("<p><b>%s</b> (%s)</p><ul>%s</ul>") % (
             titlu, self.name or _("ciornă"),

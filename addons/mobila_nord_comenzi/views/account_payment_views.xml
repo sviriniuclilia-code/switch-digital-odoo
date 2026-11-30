@@ -137,7 +137,7 @@
                 <filter name="primite" string="Primite (confirmate)" domain="[('primire_confirmata', '=', True)]"/>
                 <separator/>
                 <filter name="group_incasat_de" string="Încasat de" context="{'group_by': 'incasat_de'}"/>
-                <filter name="group_zi" string="Zi" context="{'group_by': 'date:day'}"/>
+                <filter name="group_zi" string="Data" context="{'group_by': 'date:day'}"/>
             </search>
         </field>
     </record>

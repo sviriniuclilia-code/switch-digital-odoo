@@ -89,3 +89,5 @@ class TestPrimireNumerarTeren(MobilaNordCommon):
         self.assertEqual(plata.stare_primire, "de_primit")
         mesaj = plata.comanda_id.message_ids.filtered(lambda m: "Confirmarea primirii anulată" in (m.body or ""))
         self.assertEqual(mesaj.author_id, self.user_contabil.partner_id)
+        self.assertIn("confirmată anterior de Manager Exemplu", mesaj.body)
+        self.assertNotIn("Primire confirmată de", mesaj.body, "nu se repetă cine a confirmat")
