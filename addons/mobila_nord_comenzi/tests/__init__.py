@@ -12,3 +12,5 @@ from . import test_incasari
 from . import test_primire
 from . import test_foaie_montaj
 from . import test_roluri
+from . import test_import_initial
+from . import test_tablou

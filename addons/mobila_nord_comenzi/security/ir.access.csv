@@ -18,4 +18,5 @@ access_mobila_nord_incasare_wizard_productie,mobila_nord.incasare.wizard produc�
 access_mobila_nord_incasare_wizard_montator,mobila_nord.incasare.wizard montator,mobila_nord.incasare.wizard,group_montator,crud,
 access_account_journal_teren_productie,account.journal producție: Numerar – teren (citire),account.journal,group_productie,r,"[('mobila_nord_teren', '=', True)]"
 access_account_journal_teren_montator,account.journal montator: Numerar – teren (citire),account.journal,group_montator,r,"[('mobila_nord_teren', '=', True)]"
+access_mobila_nord_import_initial_wizard_admin,mobila_nord.import.initial.wizard administrator,mobila_nord.import.initial.wizard,base.group_system,crud,
 restrictie_res_partner_teren,res.partner: Producția și Montatorul văd doar partenerii interni,res.partner,,crud,"[('partner_share', '=', False)] if (user.has_group('mobila_nord_comenzi.group_productie') or user.has_group('mobila_nord_comenzi.group_montator')) else []"

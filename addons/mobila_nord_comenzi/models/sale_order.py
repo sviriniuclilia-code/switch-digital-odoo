@@ -178,7 +178,21 @@ class SaleOrder(models.Model):
     avans_insuficient = fields.Boolean(
         string="Sub avansul minim",
         compute="_compute_avans_insuficient",
+        search="_search_avans_insuficient",
         help="Comanda are achitat mai puțin decât procentul minim al etapei Producție.",
+    )
+
+    # ------------------------------------------------------------ tablou (kanban)
+    responsabil_etapa_id = fields.Many2one(
+        "res.users", string="Responsabil etapă", compute="_compute_tablou",
+        help="Măsurare/Proiect: măsurătorul; Producție: vânzătorul; Montaj: montatorul; Finalizat: vânzătorul.",
+    )
+    data_relevanta = fields.Date(
+        string="Data relevantă", compute="_compute_tablou",
+        help="Măsurare/Proiect: data măsurării; Producție: termenul; Montaj: data montajului; Finalizat: data finalizării.",
+    )
+    fara_contract = fields.Boolean(
+        string="Fără contract semnat", compute="_compute_tablou", search="_search_fara_contract",
     )
 
     # ------------------------------------------------------------ compute
@@ -235,6 +249,52 @@ class SaleOrder(models.Model):
         fara = self.sudo().filtered(lambda o: not o.foaie_montaj_ids)
         if fara:
             self.env["mobila_nord.foaie_montaj"].sudo().create([{"comanda_id": o.id} for o in fara])
+
+    @api.depends("etapa_id", "masurator_id", "montator_id", "user_id", "data_masurare",
+                 "termen_productie", "data_montaj", "data_finalizare", "contract_semnat_ids")
+    def _compute_tablou(self):
+        for order in self:
+            cod = order.etapa_id.cod
+            if cod in ("masurare", "proiect"):
+                order.responsabil_etapa_id = order.masurator_id
+                order.data_relevanta = order.data_masurare and order.data_masurare.date()
+            elif cod == "productie":
+                order.responsabil_etapa_id = order.user_id
+                order.data_relevanta = order.termen_productie
+            elif cod == "montaj":
+                order.responsabil_etapa_id = order.montator_id
+                order.data_relevanta = order.data_montaj
+            else:
+                order.responsabil_etapa_id = order.user_id
+                order.data_relevanta = order.data_finalizare
+            order.fara_contract = not order.contract_semnat_ids
+
+    @staticmethod
+    def _cauta_adevarat(operator, value):
+        """Pentru un câmp boolean calculat: True dacă domeniul cere valoarea True, False dacă cere
+        False, None dacă operatorul nu e suportat. Odoo 20 normalizează `= False` la `not in [True]`."""
+        if operator == "in":
+            return True in value
+        if operator == "not in":
+            return True not in value
+        if operator in ("=", "!=") and isinstance(value, bool):
+            return value if operator == "=" else not value
+        return None
+
+    def _search_fara_contract(self, operator, value):
+        cauta = self._cauta_adevarat(operator, value)
+        if cauta is None:
+            return NotImplemented
+        return [("contract_semnat_ids", "=" if cauta else "!=", False)]
+
+    def _search_avans_insuficient(self, operator, value):
+        """Sub procentul minim al etapei Producție (pe totalul > 0), ca filtrul din tablou."""
+        cauta = self._cauta_adevarat(operator, value)
+        if cauta is None:
+            return NotImplemented
+        minim = self.env["mobila_nord.etapa"]._get_by_cod("productie").procent_minim_achitat
+        domeniu = [("amount_total", ">", 0), ("procent_achitat", "<", minim)]
+        return domeniu if cauta else ["!", "&", *domeniu]
 
     @api.depends("procent_achitat", "amount_total")
     def _compute_avans_insuficient(self):

@@ -146,9 +146,9 @@ class FoaieMontaj(models.Model):
         if self.search_count([("id", "=", self.id)]):
             return True
         # Foaia nu mai e vizibilă (ex. Montatorul după Finalizat): înapoi la listă, cu notificare,
-        # în loc de eroarea de acces la reîncărcarea formularului.
-        lista = self.env["ir.actions.act_window"]._for_xml_id("mobila_nord_comenzi.action_foaie_montaj")
-        lista["target"] = "main"
+        # în loc de eroarea de acces la reîncărcarea formularului. Acțiunea se trimite prin xmlid:
+        # clientul web o încarcă din /web/action/load și afișează textul de ajutor ca HTML
+        # (un dicționar trimis direct ar afișa etichetele HTML). target="main" e pe acțiune.
         return {
             "type": "ir.actions.client",
             "tag": "display_notification",
@@ -156,7 +156,7 @@ class FoaieMontaj(models.Model):
                 "message": _("Comanda %(comanda)s a trecut în %(etapa)s.", comanda=comanda.name, etapa=comanda.etapa_id.name),
                 "type": "success",
                 "sticky": False,
-                "next": lista,
+                "next": "mobila_nord_comenzi.action_foaie_montaj",
             },
         }
 

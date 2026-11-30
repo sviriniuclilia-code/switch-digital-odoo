@@ -11,6 +11,8 @@
               groups="mobila_nord_comenzi.group_manager"/>
     <menuitem id="menu_etape" name="Etape" parent="menu_configurare" action="etapa_action" sequence="10"/>
     <menuitem id="menu_motive_refuz" name="Motive refuz" parent="menu_configurare" action="motiv_refuz_action" sequence="20"/>
+    <menuitem id="menu_import_initial" name="Import inițial" parent="menu_configurare" action="action_import_initial"
+              sequence="90" groups="base.group_system"/>
 
     <!-- Aplicația „Foi de montaj” pentru Producție și Montator (utilizatori light, pe telefon) -->
     <menuitem id="menu_root_teren" name="Foi de montaj" sequence="16" action="action_foaie_montaj"

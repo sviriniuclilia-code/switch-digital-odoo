@@ -295,8 +295,11 @@ class TestFoaieMontaj(MobilaNordCommon):
         self.assertEqual(rezultat["tag"], "display_notification")
         self.assertIn(comanda.name, rezultat["params"]["message"])
         self.assertIn("Finalizat", rezultat["params"]["message"])
-        self.assertEqual(rezultat["params"]["next"]["res_model"], "mobila_nord.foaie_montaj")
-        self.assertEqual(rezultat["params"]["next"]["target"], "main")
+        # prin xmlid: clientul încarcă acțiunea cu /web/action/load (textul de ajutor ca HTML)
+        self.assertEqual(rezultat["params"]["next"], "mobila_nord_comenzi.action_foaie_montaj")
+        actiune = self.env.ref(rezultat["params"]["next"])
+        self.assertEqual(actiune.target, "main", "fără breadcrumb spre foaia care nu mai e vizibilă")
+        self.assertTrue(str(actiune.help).startswith("<p"), "textul de ajutor e HTML")
 
     def test_productia_ramane_pe_foaie_dupa_montaj(self):
         comanda = self._in_productie()
