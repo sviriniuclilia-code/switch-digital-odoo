@@ -10,3 +10,5 @@ from . import test_facturare
 from . import test_anulare
 from . import test_incasari
 from . import test_primire
+from . import test_foaie_montaj
+from . import test_roluri

@@ -1,0 +1,170 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Foaia de montaj: gândită pentru telefon. Fără prețuri, fără liniile ofertei, fără câmpul
+         comanda_id (Producția și Montatorul nu au acces la comandă). -->
+    <record id="foaie_montaj_view_form" model="ir.ui.view">
+        <field name="name">mobila_nord.foaie_montaj.form</field>
+        <field name="model">mobila_nord.foaie_montaj</field>
+        <field name="arch" type="xml">
+            <form string="Foaie de montaj" create="0" delete="0">
+                <header>
+                    <button name="action_urmatoarea_etapa" type="object" string="Următoarea etapă" class="btn-primary"
+                            invisible="etapa_cod not in ('productie', 'montaj')"/>
+                    <button name="action_incaseaza" type="object" string="Încasează"
+                            invisible="de_incasat &lt;= 0 or etapa_cod not in ('productie', 'montaj')"/>
+                    <button name="action_deschide_comanda" type="object" string="Deschide comanda"
+                            groups="sales_team.group_sale_salesman,account.group_account_invoice"/>
+                    <field name="etapa_id" widget="statusbar" readonly="1"/>
+                </header>
+                <sheet>
+                    <div class="oe_title">
+                        <h1><field name="name" readonly="1"/></h1>
+                    </div>
+                    <field name="etapa_cod" invisible="1"/>
+                    <field name="currency_id" invisible="1"/>
+                    <div class="alert alert-warning fs-4 text-center" role="status" invisible="de_incasat &lt;= 0">
+                        De încasat: <field name="de_incasat" widget="monetary" class="fw-bold"/>
+                    </div>
+                    <group>
+                        <group string="Client">
+                            <field name="client_nume"/>
+                            <field name="client_telefon" widget="phone"/>
+                            <field name="adresa_montaj"/>
+                        </group>
+                        <group string="Lucrare">
+                            <field name="tip_mobila"/>
+                            <field name="data_masurare"/>
+                            <field name="poate_planifica" invisible="1"/>
+                            <field name="termen_productie" readonly="not poate_planifica"/>
+                            <field name="montator_id" options="{'no_create': True, 'no_open': True}" readonly="not poate_planifica"/>
+                            <field name="data_montaj" readonly="not poate_planifica"/>
+                        </group>
+                    </group>
+                    <group string="Dimensiuni">
+                        <field name="dimensiuni" nolabel="1" colspan="2" readonly="1"/>
+                    </group>
+                    <group string="Poze măsurare">
+                        <field name="poze_masurare_ids" widget="many2many_binary" nolabel="1" colspan="2" readonly="1"/>
+                    </group>
+                    <group string="Fișiere proiect">
+                        <field name="fisiere_proiect_ids" widget="many2many_binary" nolabel="1" colspan="2" readonly="1"/>
+                    </group>
+                    <group string="Notă">
+                        <field name="nota_montaj" nolabel="1" colspan="2"/>
+                    </group>
+                    <group string="Poze montaj">
+                        <field name="poze_montaj_ids" widget="many2many_binary" nolabel="1" colspan="2"
+                               options="{'accepted_file_extensions': 'image/*'}"/>
+                    </group>
+                </sheet>
+                <chatter/>
+            </form>
+        </field>
+    </record>
+
+    <record id="foaie_montaj_view_list" model="ir.ui.view">
+        <field name="name">mobila_nord.foaie_montaj.list</field>
+        <field name="model">mobila_nord.foaie_montaj</field>
+        <field name="arch" type="xml">
+            <list string="Foi de montaj" create="0" delete="0">
+                <field name="name"/>
+                <field name="client_nume"/>
+                <field name="tip_mobila"/>
+                <field name="etapa_id"/>
+                <field name="termen_productie"/>
+                <field name="montator_id"/>
+                <field name="data_montaj"/>
+                <field name="currency_id" column_invisible="1"/>
+                <field name="de_incasat" widget="monetary"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="foaie_montaj_view_search" model="ir.ui.view">
+        <field name="name">mobila_nord.foaie_montaj.search</field>
+        <field name="model">mobila_nord.foaie_montaj</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="name"/>
+                <field name="montator_id"/>
+                <filter name="in_productie" string="În producție" domain="[('etapa_cod', '=', 'productie')]"/>
+                <filter name="in_montaj" string="În montaj" domain="[('etapa_cod', '=', 'montaj')]"/>
+                <filter name="ale_mele" string="Montajele mele" domain="[('montator_id', '=', uid)]"/>
+                <separator/>
+                <filter name="group_etapa" string="Etapă" context="{'group_by': 'etapa_id'}"/>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_foaie_montaj" model="ir.actions.act_window">
+        <field name="name">Foi de montaj</field>
+        <field name="res_model">mobila_nord.foaie_montaj</field>
+        <field name="path">foi-montaj</field>
+        <field name="view_mode">list,form</field>
+        <field name="domain">[('etapa_cod', 'in', ('productie', 'montaj'))]</field>
+        <field name="search_view_id" ref="foaie_montaj_view_search"/>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Nicio foaie de montaj de lucrat.</p>
+            <p>Aici apar comenzile în Producție și Montaj (Montatorul vede doar montajele lui).</p>
+        </field>
+    </record>
+
+    <!-- PDF „Foaie de montaj”: tipărirea simplă a formularului, fără prețuri -->
+    <record id="report_foaie_montaj" model="ir.actions.report">
+        <field name="name">Foaie de montaj</field>
+        <field name="model">mobila_nord.foaie_montaj</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">mobila_nord_comenzi.report_foaie_montaj_document</field>
+        <field name="print_report_name">'Foaie de montaj - %s' % object.name</field>
+        <field name="binding_model_id" ref="model_mobila_nord_foaie_montaj"/>
+        <field name="binding_type">report</field>
+    </record>
+
+    <template id="report_foaie_montaj_document">
+        <t t-call="web.html_container">
+            <t t-foreach="docs" t-as="o">
+                <t t-call="web.external_layout">
+                    <div class="page">
+                        <h2>Foaie de montaj <span t-field="o.name"/></h2>
+                        <p>Etapa: <span t-field="o.etapa_id"/></p>
+                        <table class="table table-sm table-borderless">
+                            <tr><th>Client</th><td t-out="o.client_nume"/></tr>
+                            <tr><th>Telefon</th><td t-out="o.client_telefon"/></tr>
+                            <tr><th>Adresa apartamentului</th><td><span t-out="o.adresa_montaj" t-options="{'widget': 'text'}"/></td></tr>
+                            <tr><th>Tip mobilă</th><td><span t-field="o.tip_mobila"/></td></tr>
+                            <tr><th>Data măsurării</th><td><span t-field="o.data_masurare"/></td></tr>
+                            <tr><th>Termen producție</th><td><span t-field="o.termen_productie"/></td></tr>
+                            <tr><th>Montator</th><td><span t-field="o.montator_id"/></td></tr>
+                            <tr><th>Data montajului</th><td><span t-field="o.data_montaj"/></td></tr>
+                            <tr t-if="o.de_incasat &gt; 0"><th>De încasat</th>
+                                <td><strong t-field="o.de_incasat" t-options="{'widget': 'monetary', 'display_currency': o.currency_id}"/></td></tr>
+                        </table>
+                        <h4>Dimensiuni</h4>
+                        <p t-out="o.dimensiuni" t-options="{'widget': 'text'}"/>
+                        <t t-if="o.poze_masurare_ids or o.fisiere_proiect_ids">
+                            <h4>Fișiere</h4>
+                            <ul>
+                                <li t-foreach="o.poze_masurare_ids | o.fisiere_proiect_ids" t-as="f" t-out="f.name"/>
+                            </ul>
+                        </t>
+                        <h4>Notă</h4>
+                        <p t-out="o.nota_montaj" t-options="{'widget': 'text'}"/>
+                    </div>
+                </t>
+            </t>
+        </t>
+    </template>
+
+    <!-- Pe comandă: butonul „Foaie de montaj” (birou) -->
+    <record id="view_order_form_inherit_mobila_nord_foaie" model="ir.ui.view">
+        <field name="name">sale.order.form.mobila_nord.foaie</field>
+        <field name="model">sale.order</field>
+        <field name="inherit_id" ref="view_order_form_inherit_mobila_nord"/>
+        <field name="arch" type="xml">
+            <xpath expr="//header" position="inside">
+                <button name="action_deschide_foaie_montaj" type="object" string="Foaie de montaj"
+                        invisible="not id or etapa_cod not in ('productie', 'montaj', 'finalizat')"/>
+            </xpath>
+        </field>
+    </record>
+</odoo>

@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+    <!-- Activități la intrarea în etapă (spec. 2, 5.1 pașii 6–7). Reguli standard base_automation,
+         editabile de administrator; logica e în sale.order.planifica_activitate_etapa (testată). -->
+    <record id="automatizare_activitate_productie" model="base.automation">
+        <field name="name">Mobila Nord: activitate pentru Producție la intrarea în Producție</field>
+        <field name="model_id" ref="sale.model_sale_order"/>
+        <field name="trigger">on_create_or_write</field>
+        <field name="trigger_field_ids" eval="[(6, 0, [ref('mobila_nord_comenzi.field_sale_order__etapa_id')])]"/>
+        <field name="filter_pre_domain">[('etapa_id.cod', '!=', 'productie')]</field>
+        <field name="filter_domain">[('etapa_id.cod', '=', 'productie')]</field>
+    </record>
+    <record id="actiune_activitate_productie" model="ir.actions.server">
+        <field name="name">Mobila Nord: activitate Producție</field>
+        <field name="model_id" ref="sale.model_sale_order"/>
+        <field name="base_automation_id" ref="automatizare_activitate_productie"/>
+        <field name="state">code</field>
+        <field name="code">records.planifica_activitate_etapa()</field>
+    </record>
+
+    <record id="automatizare_activitate_montaj" model="base.automation">
+        <field name="name">Mobila Nord: activitate pentru montator la intrarea în Montaj</field>
+        <field name="model_id" ref="sale.model_sale_order"/>
+        <field name="trigger">on_create_or_write</field>
+        <field name="trigger_field_ids" eval="[(6, 0, [ref('mobila_nord_comenzi.field_sale_order__etapa_id')])]"/>
+        <field name="filter_pre_domain">[('etapa_id.cod', '!=', 'montaj')]</field>
+        <field name="filter_domain">[('etapa_id.cod', '=', 'montaj')]</field>
+    </record>
+    <record id="actiune_activitate_montaj" model="ir.actions.server">
+        <field name="name">Mobila Nord: activitate montator</field>
+        <field name="model_id" ref="sale.model_sale_order"/>
+        <field name="base_automation_id" ref="automatizare_activitate_montaj"/>
+        <field name="state">code</field>
+        <field name="code">records.planifica_activitate_etapa()</field>
+    </record>
+</odoo>

@@ -167,4 +167,5 @@ class MobilaNordCommon(AccountTestInvoicingCommon):
         """Mesajele din istoric care conțin `text`. În Odoo 20, nucleul `mail` scrie
         modificările urmărite direct în corpul mesajului (mail.mail_tracking_template)."""
         self._flush_tracking()
+        comanda.invalidate_recordset(["message_ids"])
         return comanda.message_ids.filtered(lambda m: text in (m.body or "")).sorted("id")

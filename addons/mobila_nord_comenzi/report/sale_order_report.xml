@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- PDF ofertă/contract (spec. 6.8): condițiile comerciale după tipul clientului (PF/PJ).
+         Textul e păstrat în șablon (nu pe comandă). Textul de mai jos e modelul FICTIV din
+         docs/mobila-nord-test/; se înlocuiește cu textul primit de la client (revizuit de jurist). -->
+    <template id="report_saleorder_document_conditii" inherit_id="sale.report_saleorder_document">
+        <xpath expr="//div[@name='so_total_summary']" position="after">
+            <div class="mt-4" name="mobila_nord_conditii" t-if="doc.tip_client">
+                <h5>Condiții comerciale</h5>
+                <p>
+                    Valoarea comenzii: <strong t-field="doc.amount_total" t-options="{'widget': 'monetary', 'display_currency': doc.currency_id}"/>.
+                    <t t-if="doc.tip_client == 'pf'">Vânzătorul</t><t t-else="">Furnizorul</t> nu este plătitor de TVA.
+                </p>
+                <t t-if="doc.tip_client == 'pf'">
+                    <p>
+                        <strong>Avans: <t t-out="'%g' % doc.procent_avans_contract"/>% din prețul total
+                        (<span t-field="doc.suma_avans_contract" t-options="{'widget': 'monetary', 'display_currency': doc.currency_id}"/>)</strong>,
+                        achitat la semnarea contractului. Producția începe numai după încasarea avansului.
+                    </p>
+                    <p>
+                        Restul de <span t-field="doc.rest_dupa_avans_contract" t-options="{'widget': 'monetary', 'display_currency': doc.currency_id}"/>
+                        se achită la finalizarea montajului, înainte de semnarea actului de predare-primire.
+                    </p>
+                    <p>Plata se face în numerar, cu eliberarea bonului fiscal, sau prin transfer bancar în contul Vânzătorului.</p>
+                    <p>Data montajului se stabilește de comun acord, telefonic, cu cel puțin 2 zile lucrătoare înainte.</p>
+                </t>
+                <t t-else="">
+                    <p>
+                        <strong>Avans: <t t-out="'%g' % doc.procent_avans_contract"/>%
+                        (<span t-field="doc.suma_avans_contract" t-options="{'widget': 'monetary', 'display_currency': doc.currency_id}"/>)</strong>,
+                        prin transfer bancar, în baza facturii de avans emise prin sistemul e-Factura.
+                        Producția începe numai după încasarea avansului.
+                    </p>
+                    <p>
+                        Restul de <span t-field="doc.rest_dupa_avans_contract" t-options="{'widget': 'monetary', 'display_currency': doc.currency_id}"/>
+                        se achită în baza facturii finale emise prin e-Factura, după semnarea actului de predare-primire.
+                    </p>
+                    <p>Data montajului se stabilește de comun acord cu persoana de contact a Beneficiarului.</p>
+                </t>
+                <p t-if="doc.termen_productie">Termen de producție estimat: <span t-field="doc.termen_productie"/>.</p>
+            </div>
+        </xpath>
+    </template>
+</odoo>

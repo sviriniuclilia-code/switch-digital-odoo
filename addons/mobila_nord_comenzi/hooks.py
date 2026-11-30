@@ -111,11 +111,16 @@ def jurnale_incasare(env, company):
 
 def post_init_hook(env):
     configureaza_compania(env)
+    env["sale.order"].with_context(active_test=False).search([])._asigura_foaie_montaj()
 
 
 def uninstall_hook(env):
     """La dezinstalare, eticheta câmpului vat pentru Moldova revine la cea standard (goală în `base`)."""
     env.ref("base.md").vat_label = False
+    # „Aplicații” revine la regula modulului base_install_request (utilizatori interni „regular”)
+    regular = env.ref("base.group_user_regular", raise_if_not_found=False)
+    if regular:
+        env.ref("base.menu_management").group_ids = [(6, 0, regular.ids)]
     env.ref("sales_team.group_sale_salesman").write({
         "implied_ids": [(3, env.ref("base.group_partner_manager").id)],
     })

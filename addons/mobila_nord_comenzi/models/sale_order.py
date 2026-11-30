@@ -10,6 +10,8 @@ from .account_payment import STARI_PLATA_ACHITAT  # paid, reconciled (draft/canc
 from .res_config_settings import LUNI_REFUZ_IMPLICIT, PARAM_LUNI_REFUZ
 from .tools import (
     GROUP_MANAGER,
+    GROUP_MONTATOR,
+    GROUP_PRODUCTIE,
     GROUP_VANZARI,
     fmt_ro,
     is_import_initial,
@@ -100,7 +102,10 @@ class SaleOrder(models.Model):
 
     # --------------------------------------------------- producție și montaj
     termen_productie = fields.Date(string="Termen producție")
-    montator_id = fields.Many2one("res.users", string="Montator", tracking=True)
+    montator_id = fields.Many2one(
+        "res.users", string="Montator", tracking=True,
+        domain=lambda self: [("all_group_ids", "in", self.env.ref("mobila_nord_comenzi.group_montator").ids)],
+    )
     data_montaj = fields.Date(string="Data montajului")
     poze_montaj_ids = fields.Many2many(
         "ir.attachment",
@@ -139,6 +144,17 @@ class SaleOrder(models.Model):
         compute="_compute_refuz_vechi",
         search="_search_refuz_vechi",
         help="Refuzată de mai mult de X luni (X din Setări → Vânzări → Comenzi mobilă).",
+    )
+
+    # ------------------------------------------------------------ contract (PDF)
+    procent_avans_contract = fields.Float(compute="_compute_avans_contract", string="Avans contract (%)")
+    suma_avans_contract = fields.Monetary(compute="_compute_avans_contract", string="Avans contract")
+    rest_dupa_avans_contract = fields.Monetary(compute="_compute_avans_contract", string="Rest după avans")
+
+    # ------------------------------------------------------------ foaia de montaj (1:1)
+    foaie_montaj_ids = fields.One2many("mobila_nord.foaie_montaj", "comanda_id", string="Foi de montaj")
+    foaie_montaj_id = fields.Many2one(
+        "mobila_nord.foaie_montaj", string="Foaie de montaj", compute="_compute_foaie_montaj_id",
     )
 
     # ------------------------------------------------------------ încasări
@@ -194,6 +210,25 @@ class SaleOrder(models.Model):
             order.suma_achitata = total
             order.rest_de_plata = order.amount_total - total
             order.procent_achitat = (total / order.amount_total * 100.0) if order.amount_total else 0.0
+
+    @api.depends("amount_total")
+    def _compute_avans_contract(self):
+        procent = self.env["mobila_nord.etapa"]._get_by_cod("productie").procent_minim_achitat
+        for order in self:
+            order.procent_avans_contract = procent
+            order.suma_avans_contract = order._suma_minima(procent)
+            order.rest_dupa_avans_contract = order.amount_total - order.suma_avans_contract
+
+    @api.depends("foaie_montaj_ids")
+    def _compute_foaie_montaj_id(self):
+        for order in self:
+            order.foaie_montaj_id = order.foaie_montaj_ids[:1]
+
+    def _asigura_foaie_montaj(self):
+        """Fiecare comandă are foaia ei de montaj (creată cu sudo; e o vedere asupra comenzii)."""
+        fara = self.sudo().filtered(lambda o: not o.foaie_montaj_ids)
+        if fara:
+            self.env["mobila_nord.foaie_montaj"].sudo().create([{"comanda_id": o.id} for o in fara])
 
     @api.depends("procent_achitat", "amount_total")
     def _compute_avans_insuficient(self):
@@ -262,6 +297,7 @@ class SaleOrder(models.Model):
                         "O comandă nouă pornește întotdeauna în etapa „%(etapa)s”.", etapa=prima.name
                     ))
         orders = super().create(vals_list)
+        orders._asigura_foaie_montaj()
         if import_initial:
             for order in orders:
                 order.message_post(body=_("Importată inițial (etapa: %s).", order.etapa_id.name))
@@ -333,8 +369,46 @@ class SaleOrder(models.Model):
             verificare(etapa_noua)
 
     def _poate_avansa(self, etapa_veche, etapa_noua):
+        """R8 (spec. 3): Manager și Vânzări mută înainte orice etapă; Producția doar
+        Producție → Montaj; Montatorul doar Montaj → Finalizat, pe comenzile lui. Contabilul nu."""
         user = self.env.user
-        return user.has_group(GROUP_MANAGER) or user.has_group(GROUP_VANZARI)
+        if user.has_group(GROUP_MANAGER) or user.has_group(GROUP_VANZARI):
+            return True
+        tranzitie = (etapa_veche.cod, etapa_noua.cod)
+        if tranzitie == ("productie", "montaj") and user.has_group(GROUP_PRODUCTIE):
+            return True
+        if tranzitie == ("montaj", "finalizat") and user.has_group(GROUP_MONTATOR):
+            return self.montator_id == user
+        return False
+
+    # ------------------------------------------------------------ activități (base_automation)
+    def planifica_activitate_etapa(self):
+        """Apelată de regulile de automatizare (data/automatizari_data.xml) la intrarea în etapă:
+        Producție → câte o activitate pentru fiecare utilizator Producție;
+        Montaj → o activitate pentru montatorul desemnat. Activitatea e pe foaia de montaj
+        (Producția și Montatorul nu au acces la comandă). Idempotentă."""
+        todo = self.env.ref("mail.mail_activity_data_todo")
+        for order in self.sudo():
+            foaie = order.foaie_montaj_id
+            if not foaie:
+                continue
+            if order.etapa_id.cod == "productie":
+                users = self.env.ref(GROUP_PRODUCTIE).sudo().all_user_ids.filtered(lambda u: u.active and not u.share)
+                rezumat = _("Producție: stabiliți termenul și montatorul (%s)", order.name)
+                termen = order.termen_productie
+            elif order.etapa_id.cod == "montaj":
+                users = order.montator_id
+                rezumat = _("Montaj: %s", order.name)
+                termen = order.data_montaj
+            else:
+                continue
+            existente = foaie.activity_ids.filtered(lambda a: a.summary == rezumat)
+            for user in users - existente.user_id:
+                foaie.activity_schedule(
+                    activity_type_id=todo.id, summary=rezumat, user_id=user.id,
+                    date_deadline=termen or fields.Date.context_today(self),
+                )
+        return True
 
     def _verifica_intrare_proiect(self, etapa):
         """R3 – ieșirea din Măsurare."""
@@ -556,6 +630,17 @@ class SaleOrder(models.Model):
                 user=self.env.user.name, din=vechi[order.id].name, spre=proiect.name,
             ))
         return res
+
+    def action_deschide_foaie_montaj(self):
+        self.ensure_one()
+        self._asigura_foaie_montaj()
+        return {
+            "type": "ir.actions.act_window",
+            "name": _("Foaie de montaj"),
+            "res_model": "mobila_nord.foaie_montaj",
+            "res_id": self.foaie_montaj_id.id,
+            "view_mode": "form",
+        }
 
     def action_deschide_incasare(self):
         self.ensure_one()

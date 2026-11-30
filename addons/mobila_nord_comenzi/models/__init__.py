@@ -8,3 +8,5 @@ from . import sale_order
 from . import account_journal
 from . import account_payment
 from . import account_move
+from . import foaie_montaj
+from . import ir_attachment

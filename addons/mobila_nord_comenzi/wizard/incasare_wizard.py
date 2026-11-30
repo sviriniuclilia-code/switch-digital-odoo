@@ -1,5 +1,7 @@
 from odoo import _, api, fields, models
-from odoo.exceptions import UserError
+from odoo.exceptions import AccessError, UserError
+
+from ..models.tools import is_teren
 
 
 class IncasareWizard(models.TransientModel):
@@ -7,6 +9,7 @@ class IncasareWizard(models.TransientModel):
     _description = "Încasează de la client"
 
     comanda_id = fields.Many2one("sale.order", string="Comandă", required=True, readonly=True)
+    comanda_nume = fields.Char(string="Comanda", compute="_compute_comanda")
     company_id = fields.Many2one("res.company", compute="_compute_comanda")
     currency_id = fields.Many2one("res.currency", compute="_compute_comanda")
     rest_de_plata = fields.Monetary(string="Rest de plată", compute="_compute_comanda")
@@ -33,6 +36,7 @@ class IncasareWizard(models.TransientModel):
         # sudo: Producția și Montatorul (pasul 3) nu citesc comanda, dar văd „De încasat”
         for wizard in self:
             comanda = wizard.comanda_id.sudo()
+            wizard.comanda_nume = comanda.name
             wizard.company_id = comanda.company_id
             wizard.currency_id = comanda.currency_id
             wizard.rest_de_plata = comanda.rest_de_plata
@@ -64,8 +68,13 @@ class IncasareWizard(models.TransientModel):
             wizard.suma = max(wizard.comanda_id.sudo().rest_de_plata, 0.0)
 
     def _verifica_acces(self):
-        """Cine poate încasa pe comandă: cine o poate citi (Vânzări, Manager, Contabil).
-        Pasul 3 extinde regula pentru Producție/Montator, prin foaia de montaj."""
+        """Cine poate încasa pe comandă: cine o poate citi (Vânzări, Manager, Contabil);
+        Producția și Montatorul doar dacă văd foaia de montaj a comenzii (regulile de pe foaie)."""
+        if is_teren(self.env.user):
+            foaie = self.env["mobila_nord.foaie_montaj"].search([("comanda_id", "=", self.comanda_id.id)])
+            if not foaie:
+                raise AccessError(_("Nu aveți acces la foaia de montaj a acestei comenzi."))
+            return
         self.comanda_id.check_access("read")
 
     def action_incaseaza(self):

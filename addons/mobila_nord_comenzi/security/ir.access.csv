@@ -10,4 +10,12 @@ access_mobila_nord_refuz_oferta_wizard_vanzari,mobila_nord.refuz.oferta.wizard v
 access_mobila_nord_incasare_wizard_vanzari,mobila_nord.incasare.wizard vânzări,mobila_nord.incasare.wizard,sales_team.group_sale_salesman,crud,
 access_mobila_nord_incasare_wizard_contabil,mobila_nord.incasare.wizard contabil,mobila_nord.incasare.wizard,account.group_account_invoice,crud,
 access_account_payment_comanda_vanzari,account.payment vânzări: încasările comenzilor (citire),account.payment,sales_team.group_sale_salesman,r,"[('comanda_id', '!=', False)]"
+access_mobila_nord_foaie_montaj_productie,mobila_nord.foaie_montaj producție: comenzile în Producție și Montaj,mobila_nord.foaie_montaj,group_productie,ru,"[('etapa_cod', 'in', ('productie', 'montaj'))]"
+access_mobila_nord_foaie_montaj_montator,mobila_nord.foaie_montaj montator: montajele lui,mobila_nord.foaie_montaj,group_montator,ru,"[('etapa_cod', '=', 'montaj'), ('montator_id', '=', user.id)]"
+access_mobila_nord_foaie_montaj_vanzari,mobila_nord.foaie_montaj vânzări (citire),mobila_nord.foaie_montaj,sales_team.group_sale_salesman,r,
+access_mobila_nord_foaie_montaj_contabil,mobila_nord.foaie_montaj contabil (citire),mobila_nord.foaie_montaj,account.group_account_invoice,r,
+access_mobila_nord_incasare_wizard_productie,mobila_nord.incasare.wizard producție,mobila_nord.incasare.wizard,group_productie,crud,
+access_mobila_nord_incasare_wizard_montator,mobila_nord.incasare.wizard montator,mobila_nord.incasare.wizard,group_montator,crud,
+access_account_journal_teren_productie,account.journal producție: Numerar – teren (citire),account.journal,group_productie,r,"[('mobila_nord_teren', '=', True)]"
+access_account_journal_teren_montator,account.journal montator: Numerar – teren (citire),account.journal,group_montator,r,"[('mobila_nord_teren', '=', True)]"
 restrictie_res_partner_teren,res.partner: Producția și Montatorul văd doar partenerii interni,res.partner,,crud,"[('partner_share', '=', False)] if (user.has_group('mobila_nord_comenzi.group_productie') or user.has_group('mobila_nord_comenzi.group_montator')) else []"

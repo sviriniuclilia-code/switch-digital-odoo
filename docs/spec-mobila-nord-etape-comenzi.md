@@ -7,7 +7,7 @@
 | **Sursa** | Call cu clientul 25.11.2026 + răspunsurile și clarificările clientului 29.11.2026 |
 | **Etapă** | Etapa 1 (pornire în ianuarie 2027) |
 | **Modul propus** | `mobila_nord_comenzi` (specific clientului) |
-| **Stare** | Draft v4.6 – + reestimare (foaia de montaj, varianta A redusă), + încasări (R11, R12, „Încasează”), + diferențele Odoo 20 (2.1), configurarea companiei, R13 (oferta refuzată, fără ocolire prin „Anulează” / „Transformă în ofertă”), client nou din comandă, R14 (fără factură PF); de validat final cu clientul |
+| **Stare** | Draft v4.7 – + foaia de montaj (pasul 3), + reestimare (foaia de montaj, varianta A redusă), + încasări (R11, R12, „Încasează”), + diferențele Odoo 20 (2.1), configurarea companiei, R13 (oferta refuzată, fără ocolire prin „Anulează” / „Transformă în ofertă”), client nou din comandă, R14 (fără factură PF); de validat final cu clientul |
 
 ---
 
@@ -95,6 +95,8 @@
 | Creare contacte | Grupul Vânzări nu mai implică „Creare contacte” (`base.group_partner_manager`): un vânzător nu poate crea clienți | Modulul face grupul Vânzări să implice „Creare contacte” (legătura se scoate la dezinstalare). Producția și Montatorul nu îl primesc |
 | Încasări în Community | La postare, plata trece direct în `paid` și creează nota contabilă (cont „outstanding”), deci cere drepturi de contabilitate. Cine nu are Facturare nu poate posta | Asistentul „Încasează” creează și postează încasarea cu `sudo`, după ce verifică dreptul pe comandă. `sudo` păstrează utilizatorul: „Încasat de”, `create_uid` și autorul din istoric rămân utilizatorul real. R11 se verifică pe server la postare, pe orice cale |
 | Jurnale de numerar | Planul generic creează doar jurnalul **Bancă** (fără jurnal de numerar) | Modulul creează **Numerar – oficiu** (`NUMO`) și **Numerar – teren** (`NUMT`, marcat „Numerar – teren”), la instalare, la actualizarea la 20.0.2.0.0 și ca script |
+| Meniul „Aplicații” | Modulul standard `base_install_request` (instalat automat cu `mail`) face meniul „Aplicații” vizibil tuturor utilizatorilor interni „regular” (Vânzări, Contabil), ca să poată *cere* instalarea unui modul. Nu pot instala | Modulul restrânge meniul la **Administrator** (`base.group_system`); la dezinstalare revine la regula standard |
+| Acces la fișiere | Accesul la un `ir.attachment` legat de o înregistrare urmează accesul la acea înregistrare (`res_access_read`) | Producția și Montatorul citesc **doar** pozele de măsurare, fișierele de proiect și pozele de montaj ale comenzilor a căror foaie de montaj o văd. Contractul semnat, confirmările de plată și atașamentele din istoricul comenzii rămân inaccesibile |
 | Creare rapidă pe Many2one | Un nume nou scris în „Client” crea un contact gol (fără telefon, fără Tip client), deci comanda nu se putea salva (R10) | Creare rapidă dezactivată; fereastra „Client nou” (vezi 6) |
 
 **De ce încasările se leagă direct de comandă și nu doar de factură.** Pentru persoanele fizice nu există factură în Odoo (documentul fiscal e bonul de la casa de marcat). Avansul trebuie totuși să apară pe comandă ca să funcționeze regula de 50%. Așa că fiecare încasare, de la PF sau PJ, se leagă de comandă, iar „Achitat” se calculează din încasări. La PJ, încasarea se poate lega în plus de factură, ca de obicei.
@@ -193,6 +195,18 @@ Cele 5 etape se creează din datele modulului. Doar Managerul le poate modifica.
 Jurnalele de numerar se creează automat de modul (vezi 2.1). Jurnalul de teren e marcat cu câmpul „Numerar – teren” (`account.journal.mobila_nord_teren`).
 | Bancă | Bancă | Contabil (transferuri PF și PJ) |
 
+### 4.6 Model nou: `mobila_nord.foaie_montaj` (Foaie de montaj, varianta A)
+
+| Câmp | Tip | Observații |
+|---|---|---|
+| `comanda_id` | Many2one → `sale.order` | Obligatoriu, unic (1:1). Foaia se creează automat odată cu comanda (și prin migrare pentru comenzile existente) |
+| `name`, `etapa_id`, `etapa_cod` | stocate, din comandă | Pentru regulile de acces și filtre |
+| `termen_productie`, `montator_id`, `data_montaj`, `nota_montaj` | stocate, sincronizate cu comanda | Modificate pe foaie, se scriu pe comandă (istoricul comenzii arată utilizatorul real) |
+| `client_nume`, `client_telefon`, `adresa_montaj`, `tip_mobila`, `dimensiuni`, `data_masurare`, `de_incasat`, `poze_masurare_ids`, `fisiere_proiect_ids` | calculate din comandă, doar afișare | **Fără prețuri și fără liniile ofertei** |
+| `poze_montaj_ids` | din comandă, editabile | Pozele încărcate pe foaie se leagă și de comandă |
+
+Acces: Producția – citire/modificare pe foile comenzilor în Producție și Montaj; Montatorul – pe foile comenzilor lui, în Montaj; Vânzări, Manager, Contabil – citire. Pe câmp: Producția modifică termenul, montatorul, data montajului, nota și pozele de montaj; Montatorul doar nota și pozele de montaj.
+
 ### 4.5 Model nou: `mobila_nord.motiv_refuz` (Motiv refuz ofertă)
 
 | Model | Câmp | Tip | Obligatoriu | Observații |
@@ -262,7 +276,8 @@ Toate regulile se aplică **pe server**, deci și la drag-and-drop în kanban, l
   - Excepția nu modifică suma de încasat: restul de plată rămâne vizibil, iar comanda apare în filtrul „Producție cu excepție de avans”.
 - **R6 – Intrare în Montaj.** `montator_id` completat.
 - **R7 – Intrare în Finalizat.** În mod normal cere `procent_achitat` ≥ 100% (rest 0). **Excepție:** Managerul poate finaliza cu rest de plată doar completând un motiv. Comanda se marchează „Finalizat cu rest”, iar motivul apare în istoric. Ceilalți utilizatori nu pot finaliza o comandă cu rest.
-- **R8 – Restricții pe rol.** Fiecare rol face doar tranzițiile și modificările din secțiunea 3.
+- **R8 – Restricții pe rol.** Fiecare rol face doar tranzițiile și modificările din secțiunea 3: Manager și Vânzări mută înainte orice etapă; **Producția** doar Producție → Montaj; **Montatorul** doar Montaj → Finalizat, pe comenzile lui; **Contabilul** nu mută comenzi. Producția și Montatorul mută comanda din foaia de montaj („Următoarea etapă”), cu R1, R6, R7 verificate pentru utilizatorul real.
+- **Activități automate** (reguli `base_automation`, date `noupdate`): la intrarea în Producție, câte o activitate pe foaia de montaj pentru fiecare utilizator Producție; la intrarea în Montaj, o activitate pentru montatorul desemnat (cu data montajului ca termen). Fără dubluri.
 - **R9 – Istoric.** Fiecare schimbare de etapă, fiecare încasare și fiecare confirmare de primire apar în istoricul comenzii (cine, când, ce).
 - **R10 – Date client obligatorii.** O comandă nu se poate salva dacă clientul nu are telefon (`phone`) sau „Tip client”. Mesajul spune ce lipsește și la ce client (ex. „La clientul „X” lipsesc: telefonul, „Tip client”…”) și cum se completează din câmpul „Client”. Un client creat din comandă (fereastra „Client nou”) nu se poate salva fără Tip client și Telefon (verificat și pe server). O factură către PJ nu se poate posta dacă clientul nu are IDNO (câmpul `vat`).
 - **R14 – Fără factură pentru PF.** Comenzile persoanelor fizice nu se facturează în Odoo (documentul fiscal e bonul de la casa de marcat). Butoanele „Creează factura” nu apar pe comenzile PF, iar facturarea lor (normală sau de avans) e refuzată pe server. Comenzile PJ se facturează normal, fără TVA.
@@ -310,12 +325,12 @@ Toate regulile se aplică **pe server**, deci și la drag-and-drop în kanban, l
    - „Încasări”: lista încasărilor cu starea primirii pentru numerar teren, achitat, rest, %, butonul „Încasează”;
    - „Excepții”: aprobarea avansului și finalizarea cu rest, cu motive;
    - bara de etape în antet și butonul „Aprobă excepția de avans” (doar Manager).
-6. **Foaia de montaj** (Producție, Montator) – vedere restrânsă, gândită pentru telefon:
+6. **Foaia de montaj** (Producție, Montator) – vedere restrânsă, gândită pentru telefon, în aplicația separată „Foi de montaj” (doar listă și formular, fără kanban propriu). Biroul o deschide din comandă (butonul „Foaie de montaj”) sau din „Comenzi mobilă → Foi de montaj”:
    - conținut: client, telefon, adresa apartamentului, dimensiuni, poze măsurare, fișiere proiect, termen, notă, **De încasat: X MDL**;
    - butoane: „Încasează” și „Următoarea etapă”;
    - fără prețuri și fără linii de ofertă.
-7. **Raport PDF „Foaie de montaj”** cu aceleași informații, pentru tipărire. Fără prețuri. Suma de încasat apare doar dacă e > 0.
-8. **Raport PDF ofertă/contract** în română, sume în MDL, fără TVA, cu condițiile comerciale (avans 50% la semnarea contractului, termene). Textul condițiilor îl dă clientul.
+7. **Raport PDF „Foaie de montaj”** cu aceleași informații, pentru tipărire (tipărirea simplă a formularului). Fără prețuri. Suma de încasat apare doar dacă e > 0.
+8. **Raport PDF ofertă/contract** în română, sume în MDL, fără TVA, cu condițiile comerciale (avans 50% la semnarea contractului, termene). Blocul „Condiții comerciale” se alege după tipul clientului (PF: numerar cu bon fiscal sau transfer; PJ: facturi e-Factura) și e păstrat în șablonul raportului, nu pe comandă. Procentul de avans vine din etapa Producție. Textul actual e modelul fictiv din `docs/mobila-nord-test/`; textul final îl dă clientul (revizuit de jurist).
 9. **Lista „Numerar teren de primit”** pentru Contabil și Vânzări:
    - încasările din Numerar – teren neconfirmate, grupate pe utilizatorul care a încasat și pe zi, cu numărul bonului fiscal și comanda;
    - butonul „Confirmă primirea”, inclusiv pentru mai multe încasări selectate odată;

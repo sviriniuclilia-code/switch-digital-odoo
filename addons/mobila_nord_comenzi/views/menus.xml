@@ -5,9 +5,21 @@
               web_icon="sale,static/description/icon.png"/>
     <menuitem id="menu_comenzi" name="Comenzi" parent="menu_root" action="action_comenzi_mobila" sequence="10"/>
     <menuitem id="menu_oferte_refuzate" name="Oferte refuzate" parent="menu_root" action="action_oferte_refuzate" sequence="20"/>
+    <menuitem id="menu_foi_montaj_birou" name="Foi de montaj" parent="menu_root" action="action_foaie_montaj" sequence="25"/>
     <menuitem id="menu_numerar_teren" name="Numerar teren de primit" parent="menu_root" action="action_numerar_teren" sequence="30"/>
     <menuitem id="menu_configurare" name="Configurare" parent="menu_root" sequence="90"
               groups="mobila_nord_comenzi.group_manager"/>
     <menuitem id="menu_etape" name="Etape" parent="menu_configurare" action="etapa_action" sequence="10"/>
     <menuitem id="menu_motive_refuz" name="Motive refuz" parent="menu_configurare" action="motiv_refuz_action" sequence="20"/>
+
+    <!-- Aplicația „Foi de montaj” pentru Producție și Montator (utilizatori light, pe telefon) -->
+    <menuitem id="menu_root_teren" name="Foi de montaj" sequence="16" action="action_foaie_montaj"
+              groups="mobila_nord_comenzi.group_productie,mobila_nord_comenzi.group_montator"
+              web_icon="sale,static/description/icon.png"/>
+
+    <!-- „Aplicații” doar pentru Administrator. Modulul standard base_install_request (instalat automat
+         cu mail) îl face vizibil tuturor utilizatorilor interni, ca să ceară instalări. -->
+    <record id="base.menu_management" model="ir.ui.menu">
+        <field name="group_ids" eval="[(6, 0, [ref('base.group_system')])]"/>
+    </record>
 </odoo>
