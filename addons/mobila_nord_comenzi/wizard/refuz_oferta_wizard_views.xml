@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="refuz_oferta_wizard_view_form" model="ir.ui.view">
+        <field name="name">mobila_nord.refuz.oferta.wizard.form</field>
+        <field name="model">mobila_nord.refuz.oferta.wizard</field>
+        <field name="arch" type="xml">
+            <form>
+                <p class="text-muted">Oferta se anulează, iar comanda rămâne în etapa curentă. Doar Managerul o poate redeschide.</p>
+                <group>
+                    <field name="comanda_id"/>
+                    <field name="motiv_id" required="1" options="{'no_create': True, 'no_open': True}"/>
+                    <field name="nota_obligatorie" invisible="1"/>
+                    <field name="nota" required="nota_obligatorie"/>
+                </group>
+                <footer>
+                    <button name="action_refuza" type="object" string="Înregistrează refuzul" class="btn-primary"/>
+                    <button special="cancel" string="Renunță"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+</odoo>

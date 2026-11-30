@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="import_initial_wizard_view_form" model="ir.ui.view">
+        <field name="name">mobila_nord.import.initial.wizard.form</field>
+        <field name="model">mobila_nord.import.initial.wizard</field>
+        <field name="arch" type="xml">
+            <form string="Import inițial">
+                <p>
+                    Comenzile în curs și încasările istorice, dintr-un fișier Excel completat după
+                    <a target="_blank" href="/mobila_nord_comenzi/static/import/sablon-import-initial-mobila-nord.xlsx">șablonul de import</a>
+                    (foile Produse, Clienți, Comenzi, Linii comenzi, Încasări, Verificare).
+                    Utilizatorii, jurnalele și etapele trebuie să existe înainte. Pozele și contractele semnate se încarcă apoi manual pe comenzi.
+                </p>
+                <group>
+                    <field name="fisier" filename="nume_fisier" readonly="importat"/>
+                    <!-- vizibil (nu invisible="1"): altfel nu se reîncarcă după „Verifică fișierul”,
+                         iar câmpul „Fișier Excel” rămâne fără nume -->
+                    <field name="nume_fisier" string="Fișier încărcat" readonly="1" invisible="not nume_fisier"/>
+                    <field name="importat" invisible="1"/>
+                </group>
+                <field name="rezultat" invisible="not rezultat" nolabel="1"/>
+                <footer>
+                    <button name="action_verifica" type="object" string="Verifică fișierul" class="btn-secondary" invisible="importat"/>
+                    <button name="action_importa" type="object" string="Importă" class="btn-primary" invisible="importat"
+                            confirm="Comenzile și încasările din fișier se creează acum. Continuați?"/>
+                    <button special="cancel" string="Închide"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_import_initial" model="ir.actions.act_window">
+        <field name="name">Import inițial</field>
+        <field name="res_model">mobila_nord.import.initial.wizard</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+    </record>
+</odoo>

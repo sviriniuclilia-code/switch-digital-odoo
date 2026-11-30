@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="finalizare_rest_wizard_view_form" model="ir.ui.view">
+        <field name="name">mobila_nord.finalizare.rest.wizard.form</field>
+        <field name="model">mobila_nord.finalizare.rest.wizard</field>
+        <field name="arch" type="xml">
+            <form>
+                <group>
+                    <field name="comanda_id"/>
+                    <field name="currency_id" invisible="1"/>
+                    <field name="rest_de_plata"/>
+                    <field name="motiv" required="1" placeholder="De ce se închide comanda cu rest de plată?"/>
+                </group>
+                <footer>
+                    <button name="action_finalizeaza" type="object" string="Finalizează" class="btn-primary"/>
+                    <button special="cancel" string="Renunță"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+</odoo>

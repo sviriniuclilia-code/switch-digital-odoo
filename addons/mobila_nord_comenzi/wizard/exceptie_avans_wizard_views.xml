@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="exceptie_avans_wizard_view_form" model="ir.ui.view">
+        <field name="name">mobila_nord.exceptie.avans.wizard.form</field>
+        <field name="model">mobila_nord.exceptie.avans.wizard</field>
+        <field name="arch" type="xml">
+            <form>
+                <group>
+                    <field name="comanda_id"/>
+                    <field name="procent_achitat" string="% achitat"/>
+                    <field name="motiv" required="1" placeholder="De ce intră comanda în Producție fără avansul minim?"/>
+                </group>
+                <footer>
+                    <button name="action_aproba" type="object" string="Aprobă" class="btn-primary"/>
+                    <button special="cancel" string="Renunță"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+</odoo>

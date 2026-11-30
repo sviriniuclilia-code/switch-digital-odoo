@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+    <!-- noupdate: modificările Managerului (ex. procentul minim) nu se pierd la actualizare -->
+    <record id="etapa_masurare" model="mobila_nord.etapa">
+        <field name="name">Măsurare</field>
+        <field name="sequence">10</field>
+        <field name="cod">masurare</field>
+        <field name="procent_minim_achitat">0</field>
+    </record>
+    <record id="etapa_proiect" model="mobila_nord.etapa">
+        <field name="name">Proiect</field>
+        <field name="sequence">20</field>
+        <field name="cod">proiect</field>
+        <field name="procent_minim_achitat">0</field>
+    </record>
+    <record id="etapa_productie" model="mobila_nord.etapa">
+        <field name="name">Producție</field>
+        <field name="sequence">30</field>
+        <field name="cod">productie</field>
+        <field name="procent_minim_achitat">50</field>
+    </record>
+    <record id="etapa_montaj" model="mobila_nord.etapa">
+        <field name="name">Montaj</field>
+        <field name="sequence">40</field>
+        <field name="cod">montaj</field>
+        <field name="procent_minim_achitat">0</field>
+    </record>
+    <record id="etapa_finalizat" model="mobila_nord.etapa">
+        <field name="name">Finalizat</field>
+        <field name="sequence">50</field>
+        <field name="cod">finalizat</field>
+        <field name="procent_minim_achitat">100</field>
+        <field name="fold" eval="True"/>
+    </record>
+</odoo>

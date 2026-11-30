@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+    <!-- Tipuri de activitate pentru activitățile automate ale etapelor: se închid la ieșirea din etapă -->
+    <record id="activitate_productie" model="mail.activity.type">
+        <field name="name">Producție: planificare</field>
+        <field name="res_model">mobila_nord.foaie_montaj</field>
+        <field name="icon">fa-industry</field>
+        <field name="sequence">90</field>
+    </record>
+    <record id="activitate_montaj" model="mail.activity.type">
+        <field name="name">Montaj</field>
+        <field name="res_model">mobila_nord.foaie_montaj</field>
+        <field name="icon">fa-wrench</field>
+        <field name="sequence">91</field>
+    </record>
+</odoo>

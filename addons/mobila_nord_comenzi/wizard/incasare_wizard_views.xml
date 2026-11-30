@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="incasare_wizard_view_form" model="ir.ui.view">
+        <field name="name">mobila_nord.incasare.wizard.form</field>
+        <field name="model">mobila_nord.incasare.wizard</field>
+        <field name="arch" type="xml">
+            <form>
+                <group>
+                    <group>
+                        <field name="comanda_id" invisible="1"/>
+                        <field name="comanda_nume"/>
+                        <field name="company_id" invisible="1"/>
+                        <field name="currency_id" invisible="1"/>
+                        <field name="tip_client" invisible="1"/>
+                        <field name="jurnale_permise_ids" invisible="1"/>
+                        <field name="jurnal_tip" invisible="1"/>
+                        <field name="rest_de_plata" string="De încasat"/>
+                        <field name="suma"/>
+                        <field name="data"/>
+                    </group>
+                    <group>
+                        <field name="jurnal_id" options="{'no_create': True, 'no_open': True}"/>
+                        <field name="nr_bon_fiscal" invisible="jurnal_tip != 'cash'"
+                               required="tip_client == 'pf' and jurnal_tip == 'cash'"
+                               placeholder="Numărul de pe bonul de la casa de marcat"/>
+                        <field name="confirmare_plata_ids" widget="many2many_binary"
+                               invisible="jurnal_tip != 'bank'"
+                               required="tip_client == 'pf' and jurnal_tip == 'bank'"
+                               options="{'accepted_file_extensions': 'image/*,application/pdf'}"/>
+                    </group>
+                </group>
+                <footer>
+                    <button name="action_incaseaza" type="object" string="Încasează" class="btn-primary"/>
+                    <button special="cancel" string="Renunță"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+</odoo>

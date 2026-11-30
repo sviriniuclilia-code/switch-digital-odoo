@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Eticheta câmpului `vat` pentru firmele din Moldova: IDNO (pe documente și formulare) -->
+    <record id="base.md" model="res.country">
+        <field name="vat_label">IDNO</field>
+    </record>
+</odoo>
