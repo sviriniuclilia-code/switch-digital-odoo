@@ -8,3 +8,5 @@ from . import test_refuz
 from . import test_client_nou
 from . import test_facturare
 from . import test_anulare
+from . import test_incasari
+from . import test_primire

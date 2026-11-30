@@ -9,6 +9,9 @@
             <xpath expr="//header" position="inside">
                 <button name="action_urmatoarea_etapa" type="object" string="Următoarea etapă"
                         invisible="etapa_cod == 'finalizat' or state == 'cancel'"/>
+                <button name="action_deschide_incasare" type="object" string="Încasează" class="btn-primary"
+                        groups="sales_team.group_sale_salesman,account.group_account_invoice"
+                        invisible="state != 'sale' or rest_de_plata &lt;= 0"/>
                 <button name="action_deschide_exceptie_avans" type="object" string="Aprobă excepția de avans"
                         groups="mobila_nord_comenzi.group_manager"
                         invisible="state != 'sale' or exceptie_avans_aprobata or not avans_insuficient or etapa_cod not in ('masurare', 'proiect')"/>
@@ -103,14 +106,34 @@
                                options="{'accepted_file_extensions': 'image/*'}"/>
                     </group>
                 </page>
-                <page string="Excepții" name="mobila_exceptii">
+                <page string="Încasări" name="mobila_incasari">
                     <group>
-                        <group string="Avans">
+                        <group>
                             <field name="suma_achitata"/>
                             <field name="rest_de_plata"/>
                             <field name="procent_achitat" string="% achitat"/>
                             <field name="avans_insuficient" invisible="1"/>
                         </group>
+                    </group>
+                    <field name="incasare_ids" readonly="1" context="{'form_view_ref': 'mobila_nord_comenzi.view_payment_teren_form'}">
+                        <list create="0" delete="0">
+                            <field name="date"/>
+                            <field name="name"/>
+                            <field name="payment_type" string="Tip"/>
+                            <field name="journal_id"/>
+                            <field name="nr_bon_fiscal"/>
+                            <field name="incasat_de"/>
+                            <field name="currency_id" column_invisible="1"/>
+                            <field name="amount" widget="monetary"/>
+                            <field name="state" widget="badge" decoration-success="state in ('paid', 'reconciled')"
+                                   decoration-muted="state in ('draft', 'canceled', 'rejected')"/>
+                            <field name="stare_primire" widget="badge"
+                                   decoration-warning="stare_primire == 'de_primit'" decoration-success="stare_primire == 'primit'"/>
+                        </list>
+                    </field>
+                </page>
+                <page string="Excepții" name="mobila_exceptii">
+                    <group>
                         <group string="Excepție de avans">
                             <field name="exceptie_avans_aprobata"/>
                             <field name="exceptie_avans_motiv" invisible="not exceptie_avans_aprobata"/>

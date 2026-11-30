@@ -7,4 +7,7 @@ access_mobila_nord_exceptie_avans_wizard_manager,mobila_nord.exceptie.avans.wiza
 access_mobila_nord_finalizare_rest_wizard_manager,mobila_nord.finalizare.rest.wizard manager,mobila_nord.finalizare.rest.wizard,group_manager,crud,
 access_mobila_nord_anulare_comanda_wizard_manager,mobila_nord.anulare.comanda.wizard manager,mobila_nord.anulare.comanda.wizard,group_manager,crud,
 access_mobila_nord_refuz_oferta_wizard_vanzari,mobila_nord.refuz.oferta.wizard vânzări,mobila_nord.refuz.oferta.wizard,sales_team.group_sale_salesman,crud,
+access_mobila_nord_incasare_wizard_vanzari,mobila_nord.incasare.wizard vânzări,mobila_nord.incasare.wizard,sales_team.group_sale_salesman,crud,
+access_mobila_nord_incasare_wizard_contabil,mobila_nord.incasare.wizard contabil,mobila_nord.incasare.wizard,account.group_account_invoice,crud,
+access_account_payment_comanda_vanzari,account.payment vânzări: încasările comenzilor (citire),account.payment,sales_team.group_sale_salesman,r,"[('comanda_id', '!=', False)]"
 restrictie_res_partner_teren,res.partner: Producția și Montatorul văd doar partenerii interni,res.partner,,crud,"[('partner_share', '=', False)] if (user.has_group('mobila_nord_comenzi.group_productie') or user.has_group('mobila_nord_comenzi.group_montator')) else []"

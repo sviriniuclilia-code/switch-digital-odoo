@@ -123,3 +123,26 @@ class TestAnulare(MobilaNordCommon):
         )
         refuz = arch.xpath("//header/button[@name='action_deschide_refuz_oferta']")[0]
         self.assertIn("not id", refuz.get("invisible"), "nu apare pe o comandă nesalvată")
+
+    # ------------------------------------------------ note după pasul 1
+    def test_comanda_confirmata_readusa_la_oferta_revine_in_proiect(self):
+        comanda = self._comanda()
+        self._la_productie(comanda)
+        self._anuleaza_confirmata(comanda, self.user_manager)
+        comanda.with_user(self.user_manager).action_draft()
+        self.assertEqual(comanda.state, "draft")
+        self.assertEqual(comanda.etapa_id, self.etapa["proiect"], "o ofertă stă în Măsurare sau Proiect")
+        self.assertTrue(comanda.message_ids.filtered(lambda m: "etapa revine" in (m.body or "")))
+        # are din nou o cale de anulare: „Ofertă refuzată”
+        self._refuza(comanda)
+        self.assertEqual(comanda.state, "cancel")
+
+    def test_vanzari_anuleaza_comanda_cu_factura_ciorna_mesaj_r13(self):
+        comanda = self._comanda(client=self.client_pj)
+        self._la_proiect(comanda)
+        self._confirma(comanda)
+        factura = comanda.with_env(self.env)._create_invoices()
+        self.assertEqual(factura.state, "draft")
+        with self.assertRaisesRegex(UserError, "rezilierea după semnarea contractului"):
+            comanda.action_cancel()
+        self.assertEqual(factura.state, "draft", "factura ciornă nu e atinsă")

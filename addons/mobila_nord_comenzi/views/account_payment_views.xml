@@ -1,0 +1,161 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Jurnal: marcajul „Numerar – teren” (R12) -->
+    <record id="view_account_journal_form_inherit_mobila_nord" model="ir.ui.view">
+        <field name="name">account.journal.form.mobila_nord</field>
+        <field name="model">account.journal</field>
+        <field name="inherit_id" ref="account.view_account_journal_form"/>
+        <field name="arch" type="xml">
+            <field name="code" position="after">
+                <field name="mobila_nord_teren" invisible="type != 'cash'"/>
+            </field>
+        </field>
+    </record>
+
+    <!-- Formularul de încasare din Facturare (Contabil) -->
+    <record id="view_account_payment_form_inherit_mobila_nord" model="ir.ui.view">
+        <field name="name">account.payment.form.mobila_nord</field>
+        <field name="model">account.payment</field>
+        <field name="inherit_id" ref="account.view_account_payment_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//header" position="inside">
+                <button name="action_confirma_primirea" type="object" string="Confirmă primirea"
+                        groups="sales_team.group_sale_salesman,account.group_account_invoice"
+                        invisible="stare_primire != 'de_primit'"/>
+                <button name="action_anuleaza_confirmarea" type="object" string="Anulează confirmarea primirii"
+                        groups="account.group_account_invoice" invisible="not primire_confirmata"
+                        confirm="Încasarea revine la „de primit”. Continuați?"/>
+            </xpath>
+            <field name="memo" position="after">
+                <field name="comanda_id" options="{'no_create': True}" invisible="partner_type != 'customer'"/>
+                <field name="nr_bon_fiscal" invisible="partner_type != 'customer'"/>
+                <field name="confirmare_plata_ids" widget="many2many_binary" invisible="partner_type != 'customer'"/>
+                <field name="incasat_de"/>
+                <field name="mobila_nord_teren" invisible="1"/>
+                <field name="stare_primire" invisible="not stare_primire"/>
+                <field name="primire_confirmata" invisible="1"/>
+                <field name="primire_confirmata_de" invisible="not primire_confirmata"/>
+                <field name="primire_confirmata_data" invisible="not primire_confirmata"/>
+            </field>
+        </field>
+    </record>
+
+    <!-- Plata pe factură: comanda (completată automat dacă facturile țin de o singură comandă) -->
+    <record id="view_account_payment_register_form_inherit_mobila_nord" model="ir.ui.view">
+        <field name="name">account.payment.register.form.mobila_nord</field>
+        <field name="model">account.payment.register</field>
+        <field name="inherit_id" ref="account.view_account_payment_register_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//group[@name='group1']/field[@name='journal_id']" position="before">
+                <field name="comanda_id" options="{'no_create': True, 'no_open': True}"
+                       invisible="partner_type != 'customer'"/>
+            </xpath>
+        </field>
+    </record>
+
+    <!-- Lista „Numerar teren de primit” (Vânzări, Contabil), fără meniul Facturare -->
+    <record id="view_payment_teren_list" model="ir.ui.view">
+        <field name="name">account.payment.list.mobila_nord.teren</field>
+        <field name="model">account.payment</field>
+        <field name="priority">99</field>
+        <field name="arch" type="xml">
+            <list string="Numerar teren" create="0" edit="0" delete="0">
+                <header>
+                    <button name="action_confirma_primirea" type="object" string="Confirmă primirea"
+                            groups="sales_team.group_sale_salesman,account.group_account_invoice"/>
+                    <button name="action_anuleaza_confirmarea" type="object" string="Anulează confirmarea"
+                            groups="account.group_account_invoice"/>
+                </header>
+                <field name="date"/>
+                <field name="name"/>
+                <field name="comanda_id"/>
+                <field name="partner_id" string="Client"/>
+                <field name="nr_bon_fiscal"/>
+                <field name="incasat_de"/>
+                <field name="currency_id" column_invisible="1"/>
+                <field name="amount" sum="Total" widget="monetary"/>
+                <field name="stare_primire" widget="badge"
+                       decoration-warning="stare_primire == 'de_primit'" decoration-success="stare_primire == 'primit'"/>
+                <field name="primire_confirmata_de" optional="show"/>
+                <field name="primire_confirmata_data" optional="hide"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_payment_teren_form" model="ir.ui.view">
+        <field name="name">account.payment.form.mobila_nord.teren</field>
+        <field name="model">account.payment</field>
+        <field name="priority">99</field>
+        <field name="arch" type="xml">
+            <form string="Încasare" create="0" edit="0" delete="0">
+                <header>
+                    <button name="action_confirma_primirea" type="object" string="Confirmă primirea" class="btn-primary"
+                            groups="sales_team.group_sale_salesman,account.group_account_invoice"
+                            invisible="stare_primire != 'de_primit'"/>
+                    <button name="action_anuleaza_confirmarea" type="object" string="Anulează confirmarea primirii"
+                            groups="account.group_account_invoice" invisible="not primire_confirmata"/>
+                </header>
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="name"/>
+                            <field name="date"/>
+                            <field name="comanda_id"/>
+                            <field name="partner_id" string="Client"/>
+                            <field name="currency_id" invisible="1"/>
+                            <field name="amount" widget="monetary"/>
+                            <field name="payment_type"/>
+                            <field name="state"/>
+                        </group>
+                        <group>
+                            <field name="journal_id" options="{'no_open': True}"/>
+                            <field name="nr_bon_fiscal"/>
+                            <field name="confirmare_plata_ids" widget="many2many_binary"/>
+                            <field name="incasat_de"/>
+                            <field name="stare_primire" invisible="not stare_primire"/>
+                            <field name="primire_confirmata" invisible="1"/>
+                            <field name="primire_confirmata_de" invisible="not primire_confirmata"/>
+                            <field name="primire_confirmata_data" invisible="not primire_confirmata"/>
+                        </group>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_payment_teren_search" model="ir.ui.view">
+        <field name="name">account.payment.search.mobila_nord.teren</field>
+        <field name="model">account.payment</field>
+        <field name="priority">99</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="comanda_id"/>
+                <field name="partner_id" string="Client"/>
+                <field name="incasat_de"/>
+                <field name="nr_bon_fiscal"/>
+                <filter name="de_primit" string="De primit" domain="[('primire_confirmata', '=', False)]"/>
+                <filter name="primite" string="Primite (confirmate)" domain="[('primire_confirmata', '=', True)]"/>
+                <separator/>
+                <filter name="group_incasat_de" string="Încasat de" context="{'group_by': 'incasat_de'}"/>
+                <filter name="group_zi" string="Zi" context="{'group_by': 'date:day'}"/>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_numerar_teren" model="ir.actions.act_window">
+        <field name="name">Numerar teren de primit</field>
+        <field name="res_model">account.payment</field>
+        <field name="path">numerar-teren</field>
+        <field name="view_mode">list,form</field>
+        <field name="domain">[('journal_id.mobila_nord_teren', '=', True), ('state', 'in', ('paid', 'reconciled')), ('payment_type', '=', 'inbound')]</field>
+        <field name="context">{'search_default_de_primit': 1, 'search_default_group_incasat_de': 1, 'search_default_group_zi': 1, 'create': False}</field>
+        <field name="search_view_id" ref="view_payment_teren_search"/>
+        <field name="view_ids" eval="[(5, 0, 0),
+            (0, 0, {'view_mode': 'list', 'view_id': ref('view_payment_teren_list')}),
+            (0, 0, {'view_mode': 'form', 'view_id': ref('view_payment_teren_form')})]"/>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Niciun numerar din teren de primit.</p>
+            <p>Încasările din Numerar – teren apar aici până la „Confirmă primirea” (R12).</p>
+        </field>
+    </record>
+</odoo>

@@ -7,7 +7,7 @@
 | **Sursa** | Call cu clientul 25.11.2026 + răspunsurile și clarificările clientului 29.11.2026 |
 | **Etapă** | Etapa 1 (pornire în ianuarie 2027) |
 | **Modul propus** | `mobila_nord_comenzi` (specific clientului) |
-| **Stare** | Draft v4.4 – + diferențele Odoo 20 (2.1), configurarea companiei, R13 (oferta refuzată, fără ocolire prin „Anulează” / „Transformă în ofertă”), client nou din comandă, R14 (fără factură PF); de validat final cu clientul |
+| **Stare** | Draft v4.5 – + încasări (R11, R12, „Încasează”), + diferențele Odoo 20 (2.1), configurarea companiei, R13 (oferta refuzată, fără ocolire prin „Anulează” / „Transformă în ofertă”), client nou din comandă, R14 (fără factură PF); de validat final cu clientul |
 
 ---
 
@@ -93,6 +93,8 @@
 | Parametri de sistem | `ir.config_parameter` folosește `get_int` / `set_int` (nu mai există `get_param`) | Folosit pentru setarea „Refuzate de peste X luni” |
 | Taxe | Planul generic creează taxe **US** (15% și 0% Exports/Imports), cu 15% implicit pe companie și pe produsele noi. Cu țara fiscală MD, taxele US sunt incompatibile cu poziția fiscală: „Creează factura” dă eroare | Modulul scoate taxele implicite ale companiei, arhivează taxele generice și le scoate de pe produse și de pe liniile comenzilor nefacturate (la instalare, la actualizarea la 20.0.1.2.0 și ca script) |
 | Creare contacte | Grupul Vânzări nu mai implică „Creare contacte” (`base.group_partner_manager`): un vânzător nu poate crea clienți | Modulul face grupul Vânzări să implice „Creare contacte” (legătura se scoate la dezinstalare). Producția și Montatorul nu îl primesc |
+| Încasări în Community | La postare, plata trece direct în `paid` și creează nota contabilă (cont „outstanding”), deci cere drepturi de contabilitate. Cine nu are Facturare nu poate posta | Asistentul „Încasează” creează și postează încasarea cu `sudo`, după ce verifică dreptul pe comandă. `sudo` păstrează utilizatorul: „Încasat de”, `create_uid` și autorul din istoric rămân utilizatorul real. R11 se verifică pe server la postare, pe orice cale |
+| Jurnale de numerar | Planul generic creează doar jurnalul **Bancă** (fără jurnal de numerar) | Modulul creează **Numerar – oficiu** (`NUMO`) și **Numerar – teren** (`NUMT`, marcat „Numerar – teren”), la instalare, la actualizarea la 20.0.2.0.0 și ca script |
 | Creare rapidă pe Many2one | Un nume nou scris în „Client” crea un contact gol (fără telefon, fără Tip client), deci comanda nu se putea salva (R10) | Creare rapidă dezactivată; fereastra „Client nou” (vezi 6) |
 
 **De ce încasările se leagă direct de comandă și nu doar de factură.** Pentru persoanele fizice nu există factură în Odoo (documentul fiscal e bonul de la casa de marcat). Avansul trebuie totuși să apară pe comandă ca să funcționeze regula de 50%. Așa că fiecare încasare, de la PF sau PJ, se leagă de comandă, iar „Achitat” se calculează din încasări. La PJ, încasarea se poate lega în plus de factură, ca de obicei.
@@ -176,7 +178,8 @@ Cele 5 etape se creează din datele modulului. Doar Managerul le poate modifica.
 | `account.payment` | `comanda_id` | Many2one → `sale.order` | Da pentru încasările de la clienții cu comenzi de mobilă | Completat automat când încasarea se face din „Încasează” sau se înregistrează pe o factură legată de o singură comandă |
 | | `nr_bon_fiscal` | Char | **Da** când clientul e PF și jurnalul e Numerar | Numărul bonului de la casa de marcat |
 | | `confirmare_plata_ids` | Many2many → `ir.attachment` | **Da** când clientul e PF și jurnalul e Bancă | Confirmarea de plată a transferului (PDF sau captură) |
-| | `primire_confirmata` | Boolean | – | Doar pentru jurnalul Numerar – teren. Fals la creare |
+| | `incasat_de` | Many2one → `res.users` | – | Completat automat la creare cu utilizatorul real (și când asistentul lucrează cu `sudo`). Nu se poate modifica (doar la importul inițial) |
+| | `primire_confirmata` | Boolean | – | Doar pentru jurnalul Numerar – teren. Fals la creare. Se schimbă doar cu butoanele R12 (sau la importul inițial de Administrator) |
 | | `primire_confirmata_de` | Many2one → `res.users` | – | Completat automat la confirmare |
 | | `primire_confirmata_data` | Datetime | – | Completat automat la confirmare |
 
@@ -186,6 +189,8 @@ Cele 5 etape se creează din datele modulului. Doar Managerul le poate modifica.
 |---|---|---|
 | Numerar – oficiu | Numerar | Vânzări, Contabil |
 | Numerar – teren | Numerar | Montator, Producție (și Vânzări la măsurare, dacă încasează pe loc după semnarea contractului). Necesită confirmarea primirii (R12) |
+
+Jurnalele de numerar se creează automat de modul (vezi 2.1). Jurnalul de teren e marcat cu câmpul „Numerar – teren” (`account.journal.mobila_nord_teren`).
 | Bancă | Bancă | Contabil (transferuri PF și PJ) |
 
 ### 4.5 Model nou: `mobila_nord.motiv_refuz` (Motiv refuz ofertă)
@@ -267,11 +272,15 @@ Toate regulile se aplică **pe server**, deci și la drag-and-drop în kanban, l
   - client PF + jurnal Numerar: **numărul bonului fiscal e obligatoriu**;
   - client PF + jurnal Bancă: **confirmarea de plată atașată e obligatorie**;
   - Montatorul și Producția pot folosi doar jurnalul Numerar – teren. Vânzări poate alege Numerar – oficiu sau Numerar – teren;
-  - după postare, doar Contabilul poate modifica sau anula încasarea.
+  - după postare, doar Contabilul poate modifica sau anula încasarea. O corectură a Contabilului (sumă, comandă, jurnal) trece din nou prin aceste reguli;
+  - o încasare de la un client cu comenzi confirmate cu rest de plată trebuie legată de comandă („Comandă” obligatoriu), iar clientul încasării trebuie să fie clientul comenzii. La plata pe factură, comanda se completează automat dacă facturile țin de o singură comandă (altfel se alege în fereastra de plată);
+  - o restituire legată de comandă (doar Contabilul) nu poate depăși suma achitată;
+  - fiecare încasare, restituire, anulare sau readucere la ciornă apare în istoricul comenzii și al încasării (R9), cu utilizatorul real.
 - **R12 – Confirmarea primirii numerarului din teren.** Încasările din Numerar – teren apar ca „de primit” până când un utilizator Contabil sau Vânzări apasă „Confirmă primirea”.
   - Nimeni nu poate confirma o încasare înregistrată chiar de el.
   - Confirmarea nu se poate anula decât de Contabil, iar anularea apare în istoric.
   - Montatorul și Producția nu pot confirma primirea.
+  - Câmpurile de confirmare nu se pot scrie direct (nici de Contabil, nici prin import), ci doar cu butoanele. Excepție: importul inițial de Administrator (încasări istorice „primite”).
 - **R13 – Oferta refuzată de client.**
   - Butonul „Ofertă refuzată” apare doar dacă comanda e Ofertă / Ofertă trimisă și e în etapa Măsurare sau Proiect. Deschide un asistent cu **motiv obligatoriu** (din `mobila_nord.motiv_refuz`) și notă. La motivul „Altul”, nota e obligatorie.
   - Efect: anularea standard (`state = cancel`). **Etapa rămâne cea curentă.** Se completează `motiv_refuz_id`, `nota_refuz`, `data_refuz`, `refuzat_de`, iar refuzul (motiv, notă, etapă, autor) apare în istoric.
@@ -282,6 +291,7 @@ Toate regulile se aplică **pe server**, deci și la drag-and-drop în kanban, l
   - **Butoanele standard nu ocolesc regula** (blocat pe server, la orice cale: buton, anulare în masă, scriere directă a stării):
     - „Anulează” standard nu apare. O ofertă (Ofertă / Ofertă trimisă) se anulează **doar** prin „Ofertă refuzată”; anularea directă e refuzată, cu trimitere la „Ofertă refuzată”.
     - O comandă **confirmată** nu poate fi anulată de Vânzări (mesaj: rezilierea după semnarea contractului nu face parte din etapa 1). **Doar Managerul** o poate anula, prin butonul „Anulează comanda”, cu **motiv obligatoriu** (ex. o greșeală); motivul, etapa și autorul apar în istoric. Etapa și încasările rămân neschimbate. Rezilierea propriu-zisă (restituiri, penalități) rămâne în afara etapei 1.
+    - O comandă confirmată anulată de Manager și readusă la Ofertă („Transformă în ofertă”) **revine în etapa Proiect**, dacă era mai departe (Producție, Montaj, Finalizat). O ofertă stă doar în Măsurare sau Proiect (5.2), deci are din nou o cale de anulare („Ofertă refuzată”) sau poate fi reconfirmată. Mutarea apare în istoric. Fișierele (contract, poze) și încasările rămân.
     - „Transformă în ofertă” nu apare pe ofertele refuzate și e refuzat pe server pentru oricine (inclusiv Managerul): oferta refuzată revine doar prin „Redeschide oferta”. Pe o comandă confirmată anulată de Manager, „Transformă în ofertă” e doar pentru Manager.
 
 ---
@@ -478,9 +488,10 @@ Toate regulile se aplică **pe server**, deci și la drag-and-drop în kanban, l
 | Diferențe Odoo 20: „Tip client” + IDNO în `vat`, configurarea companiei (MDL, semnătură online, adrese client), Producție/Montator „light” | 2–4 | 600–1 200 |
 | Client nou din comandă (fereastră, R10 clar), fără TVA (taxe generice), R14 (fără factură PF), „Creare contacte” pentru Vânzări | 2–3 | 600–900 |
 | R13 – blocarea „Anulează” / „Transformă în ofertă”, „Anulează comanda” (Manager, cu motiv), teste | 1 | 300 |
-| **Total consumat din buffer** | **9–14** | **2 700–4 200** |
+| R13 – readucerea la Ofertă revine în Proiect; mesajul R13 înaintea erorii de facturi | 0,5 | 150 |
+| **Total consumat din buffer** | **9,5–14,5** | **2 850–4 350** |
 
-Totalul etapei 1 rămâne **81–117 ore (24 300–35 100 MDL)**, dar bufferul disponibil scade de la 11–15 ore la **0–6 ore** (în combinația cea mai nefavorabilă, buffer 11 ore și consum 14 ore, bufferul se depășește cu până la 3 ore). **Decizia finală (din buffer sau ofertă suplimentară) aparține Liliei.** Impactul variantei A pentru foaia de montaj se evaluează înainte de pasul 3.
+Totalul etapei 1 rămâne **81–117 ore (24 300–35 100 MDL)**, dar bufferul disponibil scade de la 11–15 ore la **0–5,5 ore** (în combinația cea mai nefavorabilă, buffer 11 ore și consum 14,5 ore, bufferul se depășește cu până la 3,5 ore). **Decizia finală (din buffer sau ofertă suplimentară) aparține Liliei.** Impactul variantei A pentru foaia de montaj se evaluează înainte de pasul 3.
 
 **Opțional / etape următoare:**
 - e-Factura API semi-automatizat: preliminar 24–40 ore (7 200–12 000 MDL), doar dacă volumul de facturi PJ crește.

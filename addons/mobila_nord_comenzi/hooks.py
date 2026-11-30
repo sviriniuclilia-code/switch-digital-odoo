@@ -1,5 +1,5 @@
 """Configurarea companiei pentru Mobila Nord, reproductibilă: rulează la instalare
-(post_init_hook), la actualizarea la 20.0.1.1.0 (migrations/) și se poate rula ca script
+(post_init_hook), la actualizări (migrations/) și se poate rula ca script
 pe baza clientului real:
 
     docker compose run --rm -T odoo odoo shell -d <baza> --no-http <<'EOF'
@@ -54,6 +54,7 @@ def configureaza_compania(env, companies=None):
         ]).require_signature = False
 
         _fara_taxe(env, company)
+        jurnale_incasare(env, company)
 
     # Echivalentul setării „Adrese client” (Facturare → Setări): toți utilizatorii interni
     group_user = env.ref("base.group_user")
@@ -87,6 +88,25 @@ def _fara_taxe(env, company):
         _logger.info("Mobila Nord: taxe scoase de pe %s / %s", linie.order_id.name, linie.product_id.display_name)
         linie.tax_ids = [(3, t.id) for t in linie.tax_ids & taxe]
     taxe.filtered("active").active = False
+
+
+def jurnale_incasare(env, company):
+    """Spec. 4.4: Numerar – oficiu și Numerar – teren (cu confirmarea primirii, R12).
+    Jurnalul Bancă vine din planul de conturi. Nu redenumește și nu dublează jurnale existente."""
+    Journal = env["account.journal"].with_context(active_test=False)
+    numerar = Journal.search([("company_id", "=", company.id), ("type", "=", "cash")])
+    vals = []
+    if not numerar.filtered(lambda j: not j.mobila_nord_teren):
+        vals.append({"name": "Numerar – oficiu", "code": "NUMO", "type": "cash", "company_id": company.id})
+    if not numerar.filtered("mobila_nord_teren"):
+        vals.append({
+            "name": "Numerar – teren", "code": "NUMT", "type": "cash", "company_id": company.id,
+            "mobila_nord_teren": True,
+        })
+    if vals:
+        create = Journal.create(vals)
+        _logger.info("Mobila Nord: jurnale create pentru %s: %s", company.name, ", ".join(create.mapped("name")))
+    return Journal.search([("company_id", "=", company.id), ("type", "=", "cash")])
 
 
 def post_init_hook(env):

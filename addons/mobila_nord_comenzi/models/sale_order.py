@@ -6,6 +6,7 @@ from markupsafe import Markup
 from odoo import _, api, fields, models
 from odoo.exceptions import AccessError, UserError, ValidationError
 
+from .account_payment import STARI_PLATA_ACHITAT  # paid, reconciled (draft/canceled/rejected nu)
 from .res_config_settings import LUNI_REFUZ_IMPLICIT, PARAM_LUNI_REFUZ
 from .tools import (
     GROUP_MANAGER,
@@ -14,8 +15,8 @@ from .tools import (
     is_import_initial,
 )
 
-# Stările de plată care intră în „Achitat” (Odoo 20). draft/canceled/rejected nu se numără.
-STARI_PLATA_ACHITAT = ("paid", "reconciled")
+# Context folosit doar împreună cu sudo: etapa se schimbă fără R1/R2 (readucerea la Ofertă)
+CTX_ETAPA_SISTEM = "mobila_nord_etapa_sistem"
 
 # Câmpuri care se setează doar prin butoanele dedicate (sau la importul inițial de Administrator).
 CAMPURI_PROTEJATE = {
@@ -279,7 +280,7 @@ class SaleOrder(models.Model):
                 self._verifica_anulare()
             elif vals.get("state") == "draft":
                 self._verifica_readucere_la_oferta()
-        if "etapa_id" not in vals or import_initial:
+        if "etapa_id" not in vals or import_initial or (self.env.su and self.env.context.get(CTX_ETAPA_SISTEM)):
             return super().write(vals)
 
         etapa_noua = self.env["mobila_nord.etapa"].sudo().browse(vals["etapa_id"])
@@ -528,6 +529,44 @@ class SaleOrder(models.Model):
                 raise UserError(_(
                     "Doar Managerul poate readuce la Ofertă comanda anulată %s.", order.name,
                 ))
+
+    def _action_cancel(self):
+        # R13 înaintea anulării facturilor ciornă: mesajul corect, nu o eroare de acces la facturi
+        if not self.env.su and not is_import_initial(self.env):
+            self._verifica_anulare()
+        return super()._action_cancel()
+
+    def action_draft(self):
+        """O comandă confirmată anulată de Manager și readusă la Ofertă revine în etapa Proiect
+        (o ofertă stă doar în Măsurare sau Proiect, 5.2), ca să poată fi refuzată sau reconfirmată."""
+        proiect = self.env["mobila_nord.etapa"]._get_by_cod("proiect")
+        etape = list(self._etape_ordonate())
+        de_mutat = self.filtered(
+            lambda o: o.state == "cancel" and not o.motiv_refuz_id
+            and o.etapa_id and etape.index(o.etapa_id) > etape.index(proiect)
+        )
+        vechi = {o.id: o.etapa_id for o in de_mutat}
+        res = super().action_draft()
+        for order in de_mutat:
+            order.sudo().with_context(**{CTX_ETAPA_SISTEM: True}).write({
+                "etapa_id": proiect.id, "data_finalizare": False, "finalizat_cu_rest": False,
+            })
+            order.message_post(body=_(
+                "Readusă la Ofertă de %(user)s: etapa revine din „%(din)s” în „%(spre)s”.",
+                user=self.env.user.name, din=vechi[order.id].name, spre=proiect.name,
+            ))
+        return res
+
+    def action_deschide_incasare(self):
+        self.ensure_one()
+        return {
+            "type": "ir.actions.act_window",
+            "name": _("Încasează"),
+            "res_model": "mobila_nord.incasare.wizard",
+            "view_mode": "form",
+            "target": "new",
+            "context": {"default_comanda_id": self.id},
+        }
 
     def action_deschide_anulare_comanda(self):
         self.ensure_one()
