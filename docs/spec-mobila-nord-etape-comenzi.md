@@ -7,7 +7,7 @@
 | **Sursa** | Call cu clientul 25.11.2026 + răspunsurile și clarificările clientului 29.11.2026 |
 | **Etapă** | Etapa 1 (pornire în ianuarie 2027) |
 | **Modul propus** | `mobila_nord_comenzi` (specific clientului) |
-| **Stare** | Draft v4.5 – + încasări (R11, R12, „Încasează”), + diferențele Odoo 20 (2.1), configurarea companiei, R13 (oferta refuzată, fără ocolire prin „Anulează” / „Transformă în ofertă”), client nou din comandă, R14 (fără factură PF); de validat final cu clientul |
+| **Stare** | Draft v4.6 – + reestimare (foaia de montaj, varianta A redusă), + încasări (R11, R12, „Încasează”), + diferențele Odoo 20 (2.1), configurarea companiei, R13 (oferta refuzată, fără ocolire prin „Anulează” / „Transformă în ofertă”), client nou din comandă, R14 (fără factură PF); de validat final cu clientul |
 
 ---
 
@@ -491,7 +491,40 @@ Toate regulile se aplică **pe server**, deci și la drag-and-drop în kanban, l
 | R13 – readucerea la Ofertă revine în Proiect; mesajul R13 înaintea erorii de facturi | 0,5 | 150 |
 | **Total consumat din buffer** | **9,5–14,5** | **2 850–4 350** |
 
-Totalul etapei 1 rămâne **81–117 ore (24 300–35 100 MDL)**, dar bufferul disponibil scade de la 11–15 ore la **0–5,5 ore** (în combinația cea mai nefavorabilă, buffer 11 ore și consum 14,5 ore, bufferul se depășește cu până la 3,5 ore). **Decizia finală (din buffer sau ofertă suplimentară) aparține Liliei.** Impactul variantei A pentru foaia de montaj se evaluează înainte de pasul 3.
+Bufferul disponibil scade de la 11–15 ore la **0–5,5 ore** (în combinația cea mai nefavorabilă, buffer 11 ore și consum 14,5 ore, bufferul se depășește cu până la 3,5 ore).
+
+**Reestimare după pasul 2 (30.11.2026): foaia de montaj în varianta A cu scop redus** (decizia Liliei). Foaia e un model separat `mobila_nord.foaie_montaj`, 1:1 cu comanda. PDF-ul foii e o tipărire simplă a formularului, fără prețuri. Producția și Montatorul au doar listă, fără kanban propriu. Pozele de montaj se încarcă pe foaie, fără galerie. Accesul la atașamente (pozele de măsurare și fișierele de proiect, legate de comandă) rămâne complet, cu teste.
+
+| Pasul 3 – dezvoltare (varianta A redusă) | Ore |
+|---|---|
+| Model foaie 1:1 (creare automată, migrare pentru comenzile existente), câmpuri fără prețuri citite cu sudo, termen/montator/notă/poze montaj editabile cu verificări | 4–6 |
+| Acces: reguli pe foaie (Producția: Producție și Montaj; Montatorul: comenzile lui în Montaj), acces la atașamentele comenzii prin foaie, teste | 5–7 |
+| „Următoarea etapă” și „Încasează” pe foaie (R1, R6, R7, R8, Numerar – teren, utilizatorul real), teste | 3–5 |
+| Ecrane pentru telefon: formular și listă (fără kanban propriu), „De încasat” | 2–3 |
+| PDF „Foaie de montaj” (tipărirea formularului) | 1 |
+| Roluri: Director, Contabil, meniul „Aplicații” doar pentru Administrator | 1–2 |
+| **Total pasul 3 (dezvoltare)** | **16–24** |
+
+Reguli de automatizare (activități) și PDF ofertă/contract PF/PJ: rămân în „Configurare” (10–14 ore).
+
+| Dezvoltare reestimată (echivalent estimat, fără pontaj) | Ore |
+|---|---|
+| Pasul 1 – etape, R1–R10, excepții, roluri de bază (fără modificările de scop de mai sus) | 16–20 |
+| Pasul 2 – încasări, R11, R12, „Încasează” | 10–14 |
+| Pasul 3 – foaia de montaj, varianta A redusă | 16–24 |
+| Pasul 4 – tablou, filtre, import | 6–9 |
+| **Total dezvoltare** | **48–67** (estimat inițial 40–58) |
+
+| Total etapa 1 reestimat | Ore | MDL (300 MDL/oră) |
+|---|---|---|
+| Fără buffer, cu dezvoltarea reestimată (10–14 + 48–67 + 4–8 + 10–14 + 6–8) | 78–111 | 23 400–33 300 |
+| Modificări de scop (tabelul de mai sus) | 9,5–14,5 | 2 850–4 350 |
+| **Total etapa 1 reestimat** | **87,5–125,5** | **26 250–37 650** |
+| Ofertat (cu buffer) | 81–117 | 24 300–35 100 |
+
+- **Scenariul optimist:** 87,5 ore (26 250 MDL), sub maximul ofertat; restul de buffer acoperă diferența.
+- **Scenariul pesimist:** **125,5 ore (37 650 MDL)**, adică **8,5 ore (2 550 MDL) peste maximul ofertat** de 117 ore (35 100 MDL). Bufferul e consumat integral.
+- **Decizia de preț (din buffer, ofertă suplimentară sau plafon) aparține Liliei.**
 
 **Opțional / etape următoare:**
 - e-Factura API semi-automatizat: preliminar 24–40 ore (7 200–12 000 MDL), doar dacă volumul de facturi PJ crește.
