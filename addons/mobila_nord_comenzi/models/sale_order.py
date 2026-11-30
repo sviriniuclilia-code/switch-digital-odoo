@@ -17,6 +17,12 @@ from .tools import (
     is_import_initial,
 )
 
+# Activitățile automate (base_automation) pe foaia de montaj, pe etapă
+TIPURI_ACTIVITATE = {
+    "productie": "mobila_nord_comenzi.activitate_productie",
+    "montaj": "mobila_nord_comenzi.activitate_montaj",
+}
+
 # Context folosit doar împreună cu sudo: etapa se schimbă fără R1/R2 (readucerea la Ofertă)
 CTX_ETAPA_SISTEM = "mobila_nord_etapa_sistem"
 
@@ -283,6 +289,8 @@ class SaleOrder(models.Model):
     # ------------------------------------------------------------ ORM
     @api.model_create_multi
     def create(self, vals_list):
+        for vals in vals_list:
+            self._verifica_montator(vals)
         import_initial = is_import_initial(self.env)
         if not import_initial and not self.env.su:
             prima = self._etape_ordonate()[:1]
@@ -303,7 +311,20 @@ class SaleOrder(models.Model):
                 order.message_post(body=_("Importată inițial (etapa: %s).", order.etapa_id.name))
         return orders
 
+    def _verifica_montator(self, vals):
+        """Montatorul comenzii e doar un utilizator din grupul Montator, pe orice cale (formular,
+        foaie de montaj cu sudo, import, editare în masă). Se verifică doar când câmpul se scrie,
+        ca valorile vechi invalide să nu blocheze salvarea altor câmpuri."""
+        if not vals.get("montator_id"):
+            return
+        user = self.env["res.users"].sudo().browse(vals["montator_id"])
+        if not user.has_group(GROUP_MONTATOR):
+            raise ValidationError(_(
+                "„%s” nu poate fi montator: alegeți un utilizator cu rolul Montator.", user.name
+            ))
+
     def write(self, vals):
+        self._verifica_montator(vals)
         import_initial = is_import_initial(self.env)
         if not import_initial and not self.env.su and CAMPURI_PROTEJATE & set(vals):
             raise AccessError(_(
@@ -317,7 +338,11 @@ class SaleOrder(models.Model):
             elif vals.get("state") == "draft":
                 self._verifica_readucere_la_oferta()
         if "etapa_id" not in vals or import_initial or (self.env.su and self.env.context.get(CTX_ETAPA_SISTEM)):
-            return super().write(vals)
+            res = super().write(vals)
+            if "montator_id" in vals:
+                # montator schimbat în Montaj: activitatea trece la noul montator
+                self.filtered(lambda o: o.etapa_id.cod == "montaj").planifica_activitate_etapa()
+            return res
 
         etapa_noua = self.env["mobila_nord.etapa"].sudo().browse(vals["etapa_id"])
         vechi = {order.id: order.etapa_id for order in self}
@@ -328,6 +353,7 @@ class SaleOrder(models.Model):
             etapa_veche = vechi[order.id]
             if etapa_veche != etapa_noua:
                 order._verifica_tranzitie(etapa_veche, etapa_noua)
+                order._inchide_activitati_etapa(etapa_veche)
                 if etapa_veche.cod == "finalizat" and order.finalizat_cu_rest:
                     order.sudo().write({"finalizat_cu_rest": False})
         return res
@@ -387,28 +413,46 @@ class SaleOrder(models.Model):
         Producție → câte o activitate pentru fiecare utilizator Producție;
         Montaj → o activitate pentru montatorul desemnat. Activitatea e pe foaia de montaj
         (Producția și Montatorul nu au acces la comandă). Idempotentă."""
-        todo = self.env.ref("mail.mail_activity_data_todo")
         for order in self.sudo():
             foaie = order.foaie_montaj_id
-            if not foaie:
+            cod = order.etapa_id.cod
+            if not foaie or cod not in TIPURI_ACTIVITATE:
                 continue
-            if order.etapa_id.cod == "productie":
+            tip = self.env.ref(TIPURI_ACTIVITATE[cod])
+            if cod == "productie":
                 users = self.env.ref(GROUP_PRODUCTIE).sudo().all_user_ids.filtered(lambda u: u.active and not u.share)
                 rezumat = _("Producție: stabiliți termenul și montatorul (%s)", order.name)
                 termen = order.termen_productie
-            elif order.etapa_id.cod == "montaj":
+            else:
                 users = order.montator_id
                 rezumat = _("Montaj: %s", order.name)
                 termen = order.data_montaj
-            else:
-                continue
-            existente = foaie.activity_ids.filtered(lambda a: a.summary == rezumat)
+            existente = foaie.activity_ids.filtered(lambda a: a.activity_type_id == tip)
+            # montator schimbat: activitatea vechiului montator se închide
+            (existente - existente.filtered(lambda a: a.user_id in users)).action_feedback(
+                feedback=_("Montatorul s-a schimbat.")
+            )
             for user in users - existente.user_id:
                 foaie.activity_schedule(
-                    activity_type_id=todo.id, summary=rezumat, user_id=user.id,
+                    activity_type_id=tip.id, summary=rezumat, user_id=user.id,
                     date_deadline=termen or fields.Date.context_today(self),
                 )
         return True
+
+    def _inchide_activitati_etapa(self, etapa_veche):
+        """La ieșirea din etapă, activitățile automate ale etapei se marchează efectuate,
+        cu mesaj în istoricul foii (nu rămân în lista utilizatorului)."""
+        tip_xmlid = TIPURI_ACTIVITATE.get(etapa_veche.cod)
+        if not tip_xmlid:
+            return
+        tip = self.env.ref(tip_xmlid)
+        for order in self.sudo():
+            activitati = order.foaie_montaj_id.activity_ids.filtered(lambda a: a.activity_type_id == tip)
+            if activitati:
+                activitati.action_feedback(feedback=_(
+                    "Închisă automat: comanda a trecut din „%(din)s” în „%(spre)s”.",
+                    din=etapa_veche.name, spre=order.etapa_id.name,
+                ))
 
     def _verifica_intrare_proiect(self, etapa):
         """R3 – ieșirea din Măsurare."""

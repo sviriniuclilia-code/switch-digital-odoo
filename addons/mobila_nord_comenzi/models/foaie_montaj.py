@@ -139,9 +139,26 @@ class FoaieMontaj(models.Model):
     def action_urmatoarea_etapa(self):
         """Producția: Producție → Montaj; Montatorul: Montaj → Finalizat (R1, R6, R7, R8).
         Mutarea se face cu sudo, dar regulile se verifică pentru utilizatorul real."""
+        self.ensure_one()
         self._verifica_acces_teren()
-        self.comanda_id.sudo().action_urmatoarea_etapa()
-        return True
+        comanda = self.comanda_id.sudo()
+        comanda.action_urmatoarea_etapa()
+        if self.search_count([("id", "=", self.id)]):
+            return True
+        # Foaia nu mai e vizibilă (ex. Montatorul după Finalizat): înapoi la listă, cu notificare,
+        # în loc de eroarea de acces la reîncărcarea formularului.
+        lista = self.env["ir.actions.act_window"]._for_xml_id("mobila_nord_comenzi.action_foaie_montaj")
+        lista["target"] = "main"
+        return {
+            "type": "ir.actions.client",
+            "tag": "display_notification",
+            "params": {
+                "message": _("Comanda %(comanda)s a trecut în %(etapa)s.", comanda=comanda.name, etapa=comanda.etapa_id.name),
+                "type": "success",
+                "sticky": False,
+                "next": lista,
+            },
+        }
 
     def action_incaseaza(self):
         self.ensure_one()

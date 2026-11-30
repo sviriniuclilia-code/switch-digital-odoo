@@ -1,7 +1,8 @@
 from odoo import Command
-from odoo.exceptions import AccessError, UserError
+from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.tests import new_test_user, tagged
 
+from ..models.tools import CTX_IMPORT_INITIAL
 from .common import MobilaNordCommon
 
 
@@ -251,3 +252,74 @@ class TestFoaieMontaj(MobilaNordCommon):
             self.assertIn("10", html)
             self.assertIn("nu este plătitor de TVA", html)
             self.assertIn(text, html)
+
+    # ------------------------------------------------ corecturi după retestare (S00017)
+    def test_montator_doar_din_grupul_montator(self):
+        comanda = self._in_productie()
+        with self.assertRaisesRegex(ValidationError, "rolul Montator"):
+            self._foaie(comanda, self.user_productie).write({"montator_id": self.user_vanzator.id})
+        with self.assertRaisesRegex(ValidationError, "rolul Montator"):
+            comanda.with_user(self.user_vanzator).write({"montator_id": self.user_vanzator.id})
+        with self.assertRaisesRegex(ValidationError, "rolul Montator"):
+            comanda.with_user(self.user_manager).montator_id = self.user_productie
+        self.assertFalse(comanda.montator_id)
+        # import (load) de Administrator, cu indicatorul de import inițial: tot refuzat
+        admin = new_test_user(
+            self.env, login="admin.import.montator", groups="base.group_system,mobila_nord_comenzi.group_manager",
+            company_id=self.env.company.id, company_ids=[Command.set(self.env.company.ids)],
+        )
+        xmlid = comanda.with_env(self.env).export_data(["id"])["datas"][0][0]
+        rezultat = self.env["sale.order"].with_user(admin).with_context(**{CTX_IMPORT_INITIAL: True}).load(
+            ["id", "montator_id"], [[xmlid, self.user_vanzator.name]],
+        )
+        self.assertFalse(rezultat["ids"])
+        self.assertTrue(any("rolul Montator" in m["message"] for m in rezultat["messages"]), rezultat["messages"])
+        self._foaie(comanda, self.user_productie).montator_id = self.user_montator_test
+        self.assertEqual(comanda.montator_id, self.user_montator_test)
+
+    def test_montator_vechi_invalid_nu_blocheaza_alte_campuri(self):
+        comanda = self._in_productie()
+        self.env.cr.execute("UPDATE sale_order SET montator_id = %s WHERE id = %s", (self.user_vanzator.id, comanda.id))
+        comanda.invalidate_recordset(["montator_id"])
+        comanda.foaie_montaj_id.invalidate_recordset()
+        comanda.with_user(self.user_vanzator).write({"nota_montaj": "Notă nouă"})
+        self._foaie(comanda, self.user_productie).write({"termen_productie": "2027-02-01"})
+        self.assertEqual(comanda.montator_id, self.user_vanzator, "datele vechi nu se schimbă")
+
+    def test_dupa_finalizare_montatorul_revine_la_lista(self):
+        comanda = self._comanda()
+        self._la_montaj(comanda)
+        self._incaseaza(comanda, comanda.rest_de_plata)
+        rezultat = self._foaie(comanda, self.user_montator_test).action_urmatoarea_etapa()
+        self.assertEqual(comanda.etapa_id, self.etapa["finalizat"])
+        self.assertEqual(rezultat["tag"], "display_notification")
+        self.assertIn(comanda.name, rezultat["params"]["message"])
+        self.assertIn("Finalizat", rezultat["params"]["message"])
+        self.assertEqual(rezultat["params"]["next"]["res_model"], "mobila_nord.foaie_montaj")
+        self.assertEqual(rezultat["params"]["next"]["target"], "main")
+
+    def test_productia_ramane_pe_foaie_dupa_montaj(self):
+        comanda = self._in_productie()
+        foaie = self._foaie(comanda, self.user_productie)
+        foaie.montator_id = self.user_montator_test
+        self.assertIs(foaie.action_urmatoarea_etapa(), True, "foaia rămâne vizibilă în Montaj: se reîncarcă")
+
+    def test_activitatile_se_inchid_la_iesirea_din_etapa(self):
+        comanda = self._in_productie()
+        foaie = comanda.foaie_montaj_id
+        tip_productie = self.env.ref("mobila_nord_comenzi.activitate_productie")
+        tip_montaj = self.env.ref("mobila_nord_comenzi.activitate_montaj")
+        self.assertTrue(foaie.activity_ids.filtered(lambda a: a.activity_type_id == tip_productie))
+        comanda.montator_id = self.user_montator_test
+        comanda.etapa_id = self.etapa["montaj"]
+        self.assertFalse(foaie.activity_ids.filtered(lambda a: a.activity_type_id == tip_productie),
+                         "activitatea Producției s-a închis")
+        self.assertTrue(foaie.message_ids.filtered(lambda m: "Închisă automat" in (m.body or "")))
+        # montator schimbat în Montaj: activitatea trece la noul montator
+        comanda.montator_id = self.alt_montator
+        montaj = foaie.activity_ids.filtered(lambda a: a.activity_type_id == tip_montaj)
+        self.assertEqual(montaj.user_id, self.alt_montator)
+        self._incaseaza(comanda, comanda.rest_de_plata)
+        comanda.etapa_id = self.etapa["finalizat"]
+        self.assertFalse(foaie.activity_ids, "nicio activitate deschisă după Finalizat")
+        self.assertFalse(self.env["mail.activity"].search([("user_id", "=", self.alt_montator.id)]))
