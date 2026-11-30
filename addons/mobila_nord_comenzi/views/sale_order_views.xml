@@ -167,7 +167,7 @@
                 <field name="currency_id"/>
                 <field name="etapa_cod"/>
                 <field name="state"/>
-                <progressbar field="tip_client" colors='{"pf": "info", "pj": "warning"}' sum_field="rest_de_plata"/>
+                <!-- antetul coloanei: număr de comenzi și suma restului, în titlu (sale_order.web_read_group) -->
                 <templates>
                     <t t-name="card">
                         <div class="d-flex justify-content-between">
@@ -220,7 +220,8 @@
                 <field name="amount_total" string="Total" sum="Total" widget="monetary"/>
                 <field name="suma_achitata" sum="Achitat" widget="monetary"/>
                 <field name="rest_de_plata" sum="Rest de plată" widget="monetary"/>
-                <field name="procent_achitat" string="% achitat" avg="Medie"/>
+                <!-- fără total la subsol: media procentelor ar înșela (procentul pe total nu e o sumă) -->
+                <field name="procent_achitat" string="% achitat"/>
                 <field name="termen_productie" optional="show"/>
                 <field name="montator_id" optional="show"/>
                 <field name="data_montaj" optional="hide"/>
@@ -274,7 +275,6 @@
                 <filter name="finalizate_cu_rest" string="Finalizate cu rest" domain="[('finalizat_cu_rest', '=', True)]"/>
                 <filter name="finalizate_2_ani" string="Finalizate de peste 2 ani (poze de șters)"
                         domain="[('etapa_cod', '=', 'finalizat'), ('data_finalizare', '&lt;', (context_today() - relativedelta(years=2)).strftime('%Y-%m-%d'))]"/>
-                <filter name="comenzile_mele" string="Comenzile mele" domain="[('user_id', '=', uid)]"/>
                 <filter name="montaje_saptamana" string="Montaje săptămâna aceasta"
                         domain="[('data_montaj', '&gt;=', (context_today() + relativedelta(weekday=0, days=-6)).strftime('%Y-%m-%d')), ('data_montaj', '&lt;=', (context_today() + relativedelta(weekday=6)).strftime('%Y-%m-%d'))]"/>
                 <separator/>
@@ -324,6 +324,6 @@
             (0, 0, {'view_mode': 'pivot', 'view_id': ref('view_order_pivot_mobila_nord')}),
             (0, 0, {'view_mode': 'graph', 'view_id': ref('view_order_graph_mobila_nord')})]"/>
         <field name="search_view_id" ref="sale.view_sales_order_filter"/>
-        <field name="context">{'search_default_fara_anulate': 1}</field>
+        <field name="context">{'search_default_fara_anulate': 1, 'mobila_nord_tablou': 1}</field>
     </record>
 </odoo>

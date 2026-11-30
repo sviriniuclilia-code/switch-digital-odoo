@@ -7,7 +7,7 @@
 | **Sursa** | Call cu clientul 25.11.2026 + răspunsurile și clarificările clientului 29.11.2026 |
 | **Etapă** | Etapa 1 (pornire în ianuarie 2027) |
 | **Modul propus** | `mobila_nord_comenzi` (specific clientului) |
-| **Stare** | Draft v4.9 – + tablou și import inițial (pasul 4), + foaia de montaj (pasul 3), + reestimare (foaia de montaj, varianta A redusă), + încasări (R11, R12, „Încasează”), + diferențele Odoo 20 (2.1), configurarea companiei, R13 (oferta refuzată, fără ocolire prin „Anulează” / „Transformă în ofertă”), client nou din comandă, R14 (fără factură PF); de validat final cu clientul |
+| **Stare** | Draft v4.10 – + tablou și import inițial (pasul 4), + foaia de montaj (pasul 3), + reestimare (foaia de montaj, varianta A redusă), + încasări (R11, R12, „Încasează”), + diferențele Odoo 20 (2.1), configurarea companiei, R13 (oferta refuzată, fără ocolire prin „Anulează” / „Transformă în ofertă”), client nou din comandă, R14 (fără factură PF); de validat final cu clientul |
 
 ---
 
@@ -321,7 +321,7 @@ Toate regulile se aplică **pe server**, deci și la drag-and-drop în kanban, l
 2. **Vedere listă** cu: comandă, client, tip client, etapă, total, achitat, rest de plată, % achitat, termen producție, montator, cu totaluri la subsol și grupare pe etapă.
 3. **Filtre salvate:** „În producție”, „Cu rest de plată”, „Confirmate fără avans 50%”, „Fără contract semnat”, „Producție cu excepție de avans”, „Finalizate cu rest”, „Finalizate de peste 2 ani” (pentru ștergerea manuală a pozelor), „Comenzile mele”, „Montaje săptămâna aceasta”.
 4. **Pivot și grafic:** comenzi și rest de plată pe etapă, tip mobilă și tip client.
-   - Implementare: acțiunea „Comenzi mobilă” are kanban, listă, pivot, grafic și formular. Kanbanul are în antetul coloanei numărul de comenzi și suma „Rest de plată” (bara colorată pe PF/PJ). Cardul arată responsabilul etapei (Măsurare/Proiect: măsurătorul; Producție și Finalizat: vânzătorul; Montaj: montatorul) și data relevantă (măsurare, termen, montaj, finalizare). Marcaje: „Sub 50% achitat” (doar comenzi confirmate), „Fără contract” (după Măsurare), „Excepție avans”, „Finalizat cu rest”.
+   - Implementare: acțiunea „Comenzi mobilă” are kanban, listă, pivot, grafic și formular. Titlul fiecărei coloane din kanban arată direct numărul de comenzi și suma „Rest de plată”, ex. „Producție (3) · 93 300 MDL”; coloanele pliate arată suma, iar Odoo adaugă numărul în paranteză. În listă, „% achitat” nu are total la subsol (media procentelor ar înșela); „Comenzile mele” e filtrul standard Odoo. Cardul arată responsabilul etapei (Măsurare/Proiect: măsurătorul; Producție și Finalizat: vânzătorul; Montaj: montatorul) și data relevantă (măsurare, termen, montaj, finalizare). Marcaje: „Sub 50% achitat” (doar comenzi confirmate), „Fără contract” (după Măsurare), „Excepție avans”, „Finalizat cu rest”.
    - Kanbanul și tabloul sunt pentru Manager, Vânzări și Contabil. Producția și Montatorul folosesc doar lista „Foi de montaj” (varianta A redusă).
 5. **Formular comandă** (Manager, Vânzări, Contabil) cu file noi:
    - „Măsurare”, „Proiect”, „Contract” (fișiere semnate), „Producție și montaj”;
@@ -367,7 +367,8 @@ Toate regulile se aplică **pe server**, deci și la drag-and-drop în kanban, l
 ### 7.4 Import inițial din Excel
 - Comenzile în curs se importă o singură dată la pornire, cu etapa curentă. Avansurile deja încasate se introduc ca încasări legate de comandă (cu data reală și, unde există, numărul bonului), ca să intre în calculul „Achitat”. Încasările istorice se importă ca „primire confirmată”. Fișierul-șablon de import îl pregătim noi, clientul îl completează.
 - **Implementare:** asistentul „Comenzi mobilă → Configurare → Import inițial”, **doar pentru Administrator**. Primește un singur fișier Excel în formatul șablonului `static/import/sablon-import-initial-mobila-nord.xlsx` (foile Produse – opțional, doar produsele care lipsesc; Clienți; Comenzi; Linii comenzi; Încasări; Verificare – opțional). Comenzile păstrează numărul din fișier (ex. C003).
-  - „Verifică fișierul” face tot importul și îl anulează, apoi arată comenzile și restul de plată pe etapă, comparate cu foaia „Verificare”. „Importă” salvează.
+  - „Verifică fișierul” face tot importul și îl anulează, apoi arată comenzile și restul de plată pe etapă, comparate cu foaia „Verificare”. „Importă” salvează. Proba nu lasă nimic în tranzacție (nici notificările mesajelor create în probă).
+  - Numele din fișier (jurnale, unități, etape) se găsesc în oricare limbă activă, indiferent de limba utilizatorului.
   - Totul sau nimic: la orice eroare (utilizator, produs, unitate, jurnal sau etapă inexistente, comandă deja importată) nu se creează nimic, iar mesajul listează erorile. Utilizatorii lipsă apar o singură dată.
   - Excepția de la reguli (R1–R7, documentele R11, R12) e doar pentru acest import. Sumele încasărilor se verifică în continuare (nu pot depăși restul).
   - Utilizatorii, jurnalele și etapele trebuie create înainte. Pozele de măsurare și contractele semnate se încarcă manual pe comenzi după import (filtrul „Fără contract semnat” le arată).

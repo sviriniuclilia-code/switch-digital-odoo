@@ -7,6 +7,7 @@ pentru documente, R12) și într-o singură tranzacție: la orice eroare nu se c
 „Verifică fișierul” face tot importul și îl anulează (savepoint), ca să arate rezultatul înainte."""
 
 import base64
+import copy
 import io
 import re
 from collections import defaultdict
@@ -66,13 +67,25 @@ class ImportInitialWizard(models.TransientModel):
     def action_verifica(self):
         self.ensure_one()
         self._verifica_drept()
+        # Proba rulează într-un savepoint anulat la final. Odoo golește la anulare coada precommit
+        # (istoric, abonați), dar NU și coada postcommit: notificările mesajelor create în probă
+        # rămân acolo și dau „Înregistrare lipsă” la commit-ul cererii (reprodus în mobila_nord_dev).
+        # De aceea coada postcommit se salvează înainte și se restaurează după probă.
+        cr = self.env.cr
+        postcommit_funcs = list(cr.postcommit._funcs)
+        postcommit_data = {k: copy.copy(v) for k, v in cr.postcommit.data.items()}
         raport = ""
         try:
-            with self.env.cr.savepoint():
+            with cr.savepoint():
                 raport = self._raport(self._importa(), proba=True)  # înainte de anulare
                 raise _Anulat()
         except _Anulat:
             pass
+        finally:
+            cr.postcommit._funcs.clear()
+            cr.postcommit._funcs.extend(postcommit_funcs)
+            cr.postcommit.data.clear()
+            cr.postcommit.data.update(postcommit_data)
         self.env.invalidate_all()
         self.rezultat = raport
         return self._redeschide()
@@ -91,15 +104,19 @@ class ImportInitialWizard(models.TransientModel):
         }
 
     # ------------------------------------------------------------ citire fișier
+    def _continut(self):
+        # Odoo 20: câmpul Binary întoarce un BinaryValue (conținut brut, nu base64)
+        if hasattr(self.fisier, "content"):
+            return self.fisier.content
+        return base64.b64decode(self.fisier)
+
     def _foi(self):
         try:
             import openpyxl  # noqa: PLC0415 (dependență externă, doar aici)
         except ImportError as e:
             raise UserError(_("Lipsește biblioteca Python openpyxl pe server.")) from e
         try:
-            # Odoo 20: câmpul Binary întoarce un BinaryValue (conținut brut, nu base64)
-            continut = self.fisier.content if hasattr(self.fisier, "content") else base64.b64decode(self.fisier)
-            wb = openpyxl.load_workbook(io.BytesIO(continut), data_only=True, read_only=True)
+            wb = openpyxl.load_workbook(io.BytesIO(self._continut()), data_only=True, read_only=True)
         except Exception as e:  # noqa: BLE001 (orice fișier invalid)
             raise UserError(_("Fișierul nu e un Excel .xlsx valid: %s", e)) from e
         foi = {}
@@ -153,7 +170,7 @@ class ImportInitialWizard(models.TransientModel):
             clienti[ref] = self._client(env, rand, ref)
 
         # --- comenzi
-        etape = {e.name: e for e in env["mobila_nord.etapa"].search([])}
+        etape = self._dupa_nume(env["mobila_nord.etapa"].search([]))
         tip_mobila = {label: key for key, label in env["sale.order"]._fields["tip_mobila"]._description_selection(env)}
         linii = defaultdict(list)
         for rand in foi["Linii comenzi"]:
@@ -233,10 +250,9 @@ class ImportInitialWizard(models.TransientModel):
             comenzi[ref] = comanda
 
         # --- încasări (istorice: postate; cele din teren cu „primire confirmată” după fișier)
-        jurnale = {}
-        for jurnal in env["account.journal"].search([("company_id", "=", company.id), ("type", "in", ("cash", "bank"))]):
-            jurnale[jurnal.name] = jurnal
-            jurnale[jurnal.with_context(lang="en_US").name] = jurnal
+        jurnale = self._dupa_nume(
+            env["account.journal"].search([("company_id", "=", company.id), ("type", "in", ("cash", "bank"))])
+        )
         numar_incasari = 0
         for rand in foi["Încasări"]:
             ref = _text(self._col(rand, "Ref încasare"))
@@ -288,13 +304,21 @@ class ImportInitialWizard(models.TransientModel):
             "verificare": foi.get("Verificare", []),
         }
 
+    @staticmethod
+    def _dupa_nume(records):
+        """{nume: înregistrare} în toate limbile active (numele din fișier sunt în română, dar
+        utilizatorul sau apelul RPC poate avea altă limbă, ex. „Bancă” / „Bank”)."""
+        limbi = {"en_US", *records.env["res.lang"].search([]).mapped("code")}
+        rezultat = {}
+        for lang in limbi:
+            for rec in records.with_context(lang=lang):
+                rezultat.setdefault(rec.name, rec.with_context(lang=None))
+        return rezultat
+
     def _importa_produse(self, env, randuri, erori):
         Produs = env["product.product"].with_context(active_test=False)
         coduri = {p.default_code: p for p in Produs.search([("default_code", "!=", False)])}
-        uom = {}
-        for u in env["uom.uom"].search([]):
-            uom[u.name] = u
-            uom[u.with_context(lang="en_US").name] = u
+        uom = self._dupa_nume(env["uom.uom"].search([]))
         for rand in randuri:
             cod = _text(self._col(rand, "Cod intern"))
             if not cod or cod in coduri:

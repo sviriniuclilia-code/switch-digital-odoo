@@ -103,6 +103,23 @@ class TestImportInitialSablon(MobilaNordCommon):
         self.assertIn("✓", wizard.rezultat)
         self.assertNotIn("✗", wizard.rezultat)
         self.assertFalse(self.env["sale.order"].search([("name", "=", "C001")]))
+        self.assertFalse(self.env["res.partner"].search([("ref", "=", "CL01")]), "nici clienții probei")
+        # Ca la sfârșitul unei cereri din interfață: coada precommit nu trebuie să mai conțină
+        # nimic din probă (mesaje, abonați, istoric) – altfel „Înregistrare lipsă” la commit.
+        self.env.flush_all()
+        self.env.cr.precommit.run()
+        self.env.cr.postcommit.run()
+        wizard.action_importa()  # după probă, importul real merge în aceeași tranzacție
+        self.assertTrue(self.env["sale.order"].search([("name", "=", "C001")]))
+
+    def test_import_fara_limba_in_context(self):
+        """Apelul RPC nu are limbă în context: jurnalele („Bancă”), unitățile și etapele se găsesc
+        după numele din fișier în oricare limbă activă."""
+        self.env["res.lang"]._activate_lang("ro_RO")
+        self.jurnal_banca.with_context(lang="en_US").name = "Bank"
+        self.jurnal_banca.with_context(lang="ro_RO").name = "Bancă"
+        self._wizard().with_context(lang="en_US").action_importa()
+        self.assertTrue(self.env["sale.order"].search([("name", "=", "C005")]).incasare_ids)
 
     def test_doar_administratorul_si_o_singura_data(self):
         with self.assertRaises(AccessError):
@@ -142,6 +159,22 @@ class TestImportInitialSablon(MobilaNordCommon):
         c003.contract_semnat_ids = self._atasament(c003, "contract-C003.pdf")
         self.assertNotIn("C003", nume("fara_contract"))
         self.assertEqual(nume("cu_rest"), {"C003", "C004", "C005", "C006", "C009", "C010", "C011"})
+
+    def test_titlul_coloanei_kanban_numar_si_rest(self):
+        comenzi = self._importa()
+        rezultat = self.env["sale.order"].with_user(self.utilizatori["elena.moraru"]).with_context(
+            mobila_nord_tablou=1, read_group_expand=True,
+        ).web_read_group([("id", "in", comenzi.ids)], ["etapa_id"], auto_unfold=True)
+        titluri = {g["etapa_id"][0]: g["etapa_id"][1] for g in rezultat["groups"] if g["etapa_id"]}
+        moneda = self.env.company.currency_id.name
+        self.assertEqual(titluri[self.etapa["productie"].id], f"Producție (3) · 93 300 {moneda}")
+        self.assertEqual(titluri[self.etapa["masurare"].id], f"Măsurare (1) · 0 {moneda}")
+        self.assertEqual(titluri[self.etapa["finalizat"].id], f"Finalizat · 3 200 {moneda}",
+                         "coloana pliată: Odoo adaugă singur numărul")
+        # în listă (fără auto_unfold) titlul rămâne numele etapei
+        lista = self.env["sale.order"].with_context(mobila_nord_tablou=1).web_read_group(
+            [("id", "in", comenzi.ids)], ["etapa_id"])
+        self.assertIn("Producție", {g["etapa_id"][1] for g in lista["groups"]})
 
     def test_antet_kanban_suma_rest_pe_etapa(self):
         comenzi = self._importa()

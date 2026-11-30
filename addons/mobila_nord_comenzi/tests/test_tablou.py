@@ -23,13 +23,14 @@ class TestTablou(MobilaNordCommon):
 
     def test_kanban_antet_cu_suma_rest_si_marcaje(self):
         arch = self._arch("kanban")
-        self.assertEqual(arch.xpath("//progressbar")[0].get("sum_field"), "rest_de_plata")
+        self.assertIn("mobila_nord_tablou", self.env.ref("mobila_nord_comenzi.action_comenzi_mobila").context)
         for camp in ("avans_insuficient", "fara_contract", "exceptie_avans_aprobata",
                      "responsabil_etapa_id", "data_relevanta", "rest_de_plata", "tip_client"):
             self.assertTrue(arch.xpath(f"//field[@name='{camp}']"), camp)
 
     def test_lista_cu_totaluri(self):
         arch = self._arch("list")
+        self.assertFalse(arch.xpath("//field[@name='procent_achitat'][@avg or @sum]"), "fără media procentelor")
         for camp in ("amount_total", "suma_achitata", "rest_de_plata"):
             self.assertTrue(arch.xpath(f"//field[@name='{camp}'][@sum]"), camp)
         for camp in ("tip_client", "etapa_id", "procent_achitat", "termen_productie", "montator_id"):
@@ -51,6 +52,11 @@ class TestTablou(MobilaNordCommon):
         self.assertEqual(comanda.responsabil_etapa_id, self.user_montator_test, "Montaj: montatorul")
         self.assertEqual(str(comanda.data_relevanta), "2027-01-15")
         self.assertFalse(comanda.fara_contract)
+
+    def test_comenzile_mele_o_singura_data(self):
+        arch = etree.fromstring(self.env["sale.order"].get_views([(False, "search")])["views"]["search"]["arch"])
+        filtre = [f for f in arch.xpath("//filter") if "('user_id', '=', uid)" in (f.get("domain") or "")]
+        self.assertEqual(len(filtre), 1)
 
     def test_cautare_sub_avans(self):
         sub = self._comanda()
