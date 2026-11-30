@@ -7,7 +7,7 @@
 | **Sursa** | Call cu clientul 25.11.2026 + răspunsurile și clarificările clientului 29.11.2026 |
 | **Etapă** | Etapa 1 (pornire în ianuarie 2027) |
 | **Modul propus** | `mobila_nord_comenzi` (specific clientului) |
-| **Stare** | Draft v4.3 – + diferențele Odoo 20 (2.1), configurarea companiei, R13 (oferta refuzată), client nou din comandă, R14 (fără factură PF); de validat final cu clientul |
+| **Stare** | Draft v4.4 – + diferențele Odoo 20 (2.1), configurarea companiei, R13 (oferta refuzată, fără ocolire prin „Anulează” / „Transformă în ofertă”), client nou din comandă, R14 (fără factură PF); de validat final cu clientul |
 
 ---
 
@@ -279,6 +279,10 @@ Toate regulile se aplică **pe server**, deci și la drag-and-drop în kanban, l
   - Pe comenzile confirmate butonul nu apare, iar refuzul e **blocat pe server**. Rezilierea după semnarea contractului nu face parte din etapa 1.
   - **Redeschidere:** doar Managerul, cu „Redeschide oferta”. Comanda revine la Ofertă, în aceeași etapă. Motivul vechi rămâne în istoric, iar câmpurile de refuz se golesc.
   - Comenzile refuzate nu apar în kanbanul implicit (filtrul implicit „Fără anulate”) și nu se șterg automat.
+  - **Butoanele standard nu ocolesc regula** (blocat pe server, la orice cale: buton, anulare în masă, scriere directă a stării):
+    - „Anulează” standard nu apare. O ofertă (Ofertă / Ofertă trimisă) se anulează **doar** prin „Ofertă refuzată”; anularea directă e refuzată, cu trimitere la „Ofertă refuzată”.
+    - O comandă **confirmată** nu poate fi anulată de Vânzări (mesaj: rezilierea după semnarea contractului nu face parte din etapa 1). **Doar Managerul** o poate anula, prin butonul „Anulează comanda”, cu **motiv obligatoriu** (ex. o greșeală); motivul, etapa și autorul apar în istoric. Etapa și încasările rămân neschimbate. Rezilierea propriu-zisă (restituiri, penalități) rămâne în afara etapei 1.
+    - „Transformă în ofertă” nu apare pe ofertele refuzate și e refuzat pe server pentru oricine (inclusiv Managerul): oferta refuzată revine doar prin „Redeschide oferta”. Pe o comandă confirmată anulată de Manager, „Transformă în ofertă” e doar pentru Manager.
 
 ---
 
@@ -312,7 +316,7 @@ Toate regulile se aplică **pe server**, deci și la drag-and-drop în kanban, l
     - meniul „Comenzi mobilă → Oferte refuzate”: **pivot motiv × etapă** (și listă);
     - filtrele „Oferte refuzate” și „Refuzate de peste X luni” (X din setări, implicit 6), plus gruparea pe motiv;
     - „Comenzi mobilă → Configurare → Motive refuz” (Manager).
-12. **Fereastra „Client nou”** (din câmpul „Client” al comenzii, fără creare rapidă): Nume, Tip client (obligatoriu), Telefon (obligatoriu), IDNO (doar la PJ), email, adresa. Salvarea creează clientul și îl pune pe comandă. Pe comenzile PF nu apar butoanele „Creează factura” (R14).
+12. **Fereastra „Client nou”** (din câmpul „Client” al comenzii, fără creare rapidă): Nume, Tip client (obligatoriu), Telefon (obligatoriu), IDNO (doar la PJ), email, adresa. Salvarea creează clientul și îl pune pe comandă. Pe comenzile PF nu apar butoanele „Creează factura” (R14). Titlul ferestrei rămâne cel standard Odoo („Creează Client”); „Client nou” în titlu cere o mică extensie JavaScript a câmpului Many2one (opțional, ~1 oră).
 
 ---
 
@@ -433,6 +437,9 @@ Toate regulile se aplică **pe server**, deci și la drag-and-drop în kanban, l
 - [ ] Când un vânzător încearcă să redeschidă o ofertă refuzată, atunci e refuzat. Când o face Managerul, atunci comanda revine la Ofertă în aceeași etapă, câmpurile de refuz se golesc, iar motivul vechi rămâne în istoric.
 - [ ] Când se deschide kanbanul implicit, atunci ofertele refuzate nu apar. În „Oferte refuzate”, pivotul arată numărul de refuzuri pe motiv și etapă.
 - [ ] Când se aplică „Refuzate de peste X luni”, atunci apar doar ofertele refuzate de mai mult de X luni (X din setări, implicit 6).
+- [ ] Când Vânzări (sau Managerul) apasă „Transformă în ofertă” pe o ofertă refuzată sau o apelează pe altă cale, atunci e refuzat, iar câmpurile de refuz rămân. Butonul nu apare pe ofertele refuzate. Doar „Redeschide oferta” (Manager) o readuce la Ofertă.
+- [ ] Când Vânzări încearcă să anuleze o comandă confirmată (Producție, cu încasări), atunci e refuzat cu mesaj clar. Când Managerul o anulează prin „Anulează comanda” fără motiv, atunci e refuzat; cu motiv, comanda devine Anulată, iar motivul și autorul apar în istoric.
+- [ ] Când pe o ofertă în Măsurare sau Proiect se încearcă anularea fără „Ofertă refuzată” (buton standard, anulare în masă, apel direct), atunci e refuzat, cu trimitere la „Ofertă refuzată”. Butonul standard „Anulează” nu apare.
 
 ### Configurare (Odoo 20)
 - [ ] Când Vânzări scrie un nume nou în „Client” pe o comandă, atunci nu se creează un contact gol, ci se deschide fereastra „Client nou”. Fără telefon sau fără Tip client, fereastra nu se salvează. Cu ele, clientul se pune pe comandă și comanda se salvează.
@@ -470,9 +477,10 @@ Toate regulile se aplică **pe server**, deci și la drag-and-drop în kanban, l
 | R13 – oferta refuzată (model motive, asistent, redeschidere, filtre, pivot, setare, teste) | 4–6 | 1 200–1 800 |
 | Diferențe Odoo 20: „Tip client” + IDNO în `vat`, configurarea companiei (MDL, semnătură online, adrese client), Producție/Montator „light” | 2–4 | 600–1 200 |
 | Client nou din comandă (fereastră, R10 clar), fără TVA (taxe generice), R14 (fără factură PF), „Creare contacte” pentru Vânzări | 2–3 | 600–900 |
-| **Total consumat din buffer** | **8–13** | **2 400–3 900** |
+| R13 – blocarea „Anulează” / „Transformă în ofertă”, „Anulează comanda” (Manager, cu motiv), teste | 1 | 300 |
+| **Total consumat din buffer** | **9–14** | **2 700–4 200** |
 
-Totalul etapei 1 rămâne **81–117 ore (24 300–35 100 MDL)**, dar bufferul disponibil scade de la 11–15 ore la **0–7 ore** (în scenariul pesimist bufferul e consumat aproape integral). **Decizia finală (din buffer sau ofertă suplimentară) aparține Liliei.** Impactul variantei A pentru foaia de montaj se evaluează înainte de pasul 3.
+Totalul etapei 1 rămâne **81–117 ore (24 300–35 100 MDL)**, dar bufferul disponibil scade de la 11–15 ore la **0–6 ore** (în combinația cea mai nefavorabilă, buffer 11 ore și consum 14 ore, bufferul se depășește cu până la 3 ore). **Decizia finală (din buffer sau ofertă suplimentară) aparține Liliei.** Impactul variantei A pentru foaia de montaj se evaluează înainte de pasul 3.
 
 **Opțional / etape următoare:**
 - e-Factura API semi-automatizat: preliminar 24–40 ore (7 200–12 000 MDL), doar dacă volumul de facturi PJ crește.

@@ -1,7 +1,7 @@
 {
     "name": "Mobila Nord - Etapele comenzilor",
     "summary": "Etapele comenzilor de mobilă la comandă, regula avansului, încasări și foaia de montaj",
-    "version": "20.0.1.2.0",
+    "version": "20.0.1.3.0",
     "category": "Sales/Sales",
     "author": "Switch Digital SRL",
     "website": "https://switchdigital.md",
@@ -18,6 +18,7 @@
         "views/res_config_settings_views.xml",
         "views/res_partner_views.xml",
         "views/sale_order_views.xml",
+        "wizard/anulare_comanda_wizard_views.xml",
         "wizard/exceptie_avans_wizard_views.xml",
         "wizard/finalizare_rest_wizard_views.xml",
         "wizard/refuz_oferta_wizard_views.xml",

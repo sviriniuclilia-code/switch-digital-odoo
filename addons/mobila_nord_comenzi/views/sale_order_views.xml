@@ -14,7 +14,10 @@
                         invisible="state != 'sale' or exceptie_avans_aprobata or not avans_insuficient or etapa_cod not in ('masurare', 'proiect')"/>
                 <button name="action_deschide_refuz_oferta" type="object" string="Ofertă refuzată"
                         groups="sales_team.group_sale_salesman"
-                        invisible="state not in ('draft', 'sent') or etapa_cod not in ('masurare', 'proiect')"/>
+                        invisible="not id or state not in ('draft', 'sent') or etapa_cod not in ('masurare', 'proiect')"/>
+                <button name="action_deschide_anulare_comanda" type="object" string="Anulează comanda"
+                        groups="mobila_nord_comenzi.group_manager"
+                        invisible="state != 'sale' or locked"/>
                 <button name="action_redeschide_oferta" type="object" string="Redeschide oferta"
                         groups="mobila_nord_comenzi.group_manager"
                         invisible="state != 'cancel' or not motiv_refuz_id"
@@ -22,6 +25,17 @@
                 <button name="action_deschide_finalizare_rest" type="object" string="Finalizează cu rest"
                         groups="mobila_nord_comenzi.group_manager"
                         invisible="etapa_cod != 'montaj' or rest_de_plata &lt;= 0"/>
+            </xpath>
+            <!-- R13: „Anulează” standard nu se folosește (ofertele: „Ofertă refuzată”; comenzile
+                 confirmate: „Anulează comanda”, doar Managerul). Blocat și pe server. -->
+            <xpath expr="//header/button[@name='action_cancel']" position="attributes">
+                <attribute name="invisible">1</attribute>
+            </xpath>
+            <!-- „Transformă în ofertă”: doar Managerul, doar pe comenzile anulate care nu sunt
+                 oferte refuzate (acelea se redeschid cu „Redeschide oferta”) -->
+            <xpath expr="//header/button[@name='action_draft']" position="attributes">
+                <attribute name="invisible">state != 'cancel' or motiv_refuz_id</attribute>
+                <attribute name="groups">mobila_nord_comenzi.group_manager</attribute>
             </xpath>
             <xpath expr="//sheet" position="before">
                 <div class="px-3 pt-2">

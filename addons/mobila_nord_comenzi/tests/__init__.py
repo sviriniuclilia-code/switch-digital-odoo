@@ -7,3 +7,4 @@ from . import test_contacte
 from . import test_refuz
 from . import test_client_nou
 from . import test_facturare
+from . import test_anulare

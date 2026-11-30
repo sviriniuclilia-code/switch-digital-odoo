@@ -32,7 +32,8 @@ class RefuzOfertaWizard(models.TransientModel):
             "data_refuz": fields.Date.context_today(self),
             "refuzat_de": self.env.user.id,
         })
-        comanda.action_cancel()
+        # anularea directă e blocată pentru oferte (sale_order._verifica_anulare); asistentul trece cu sudo
+        comanda.sudo().action_cancel()
         comanda.message_post(body=Markup("<p><b>%s</b></p><ul><li>%s</li><li>%s</li><li>%s</li></ul>") % (
             _("Ofertă refuzată de client"),
             _("Motiv: %s", self.motiv_id.name),

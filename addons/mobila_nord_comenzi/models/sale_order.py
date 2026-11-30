@@ -272,6 +272,13 @@ class SaleOrder(models.Model):
             raise AccessError(_(
                 "Câmpurile de excepție și finalizare se completează doar prin butoanele dedicate."
             ))
+        if not import_initial and not self.env.su:
+            # Un singur punct de control pentru „Anulează” / „Transformă în ofertă”, anularea în
+            # masă și scrierea directă a stării. Asistenții R13 trec cu sudo (autorul rămâne real).
+            if vals.get("state") == "cancel":
+                self._verifica_anulare()
+            elif vals.get("state") == "draft":
+                self._verifica_readucere_la_oferta()
         if "etapa_id" not in vals or import_initial:
             return super().write(vals)
 
@@ -486,6 +493,52 @@ class SaleOrder(models.Model):
                     "înregistra. Rezilierea după semnarea contractului nu face parte din etapa 1.",
                     order.name,
                 ))
+
+    def _verifica_anulare(self):
+        """R13 – anularea directă (fără asistent) e refuzată: ofertele se anulează doar prin
+        „Ofertă refuzată”, comenzile confirmate doar de Manager, prin „Anulează comanda”."""
+        for order in self.filtered(lambda o: o.state != "cancel"):
+            if order.state in ("draft", "sent"):
+                raise UserError(_(
+                    "Oferta %s se anulează doar prin butonul „Ofertă refuzată”, cu motivul refuzului.",
+                    order.name,
+                ))
+            if not self._este_manager():
+                raise UserError(_(
+                    "Comanda %s e confirmată și nu poate fi anulată: rezilierea după semnarea "
+                    "contractului nu face parte din etapa 1. Dacă e o greșeală, cereți Managerului "
+                    "s-o anuleze.",
+                    order.name,
+                ))
+            raise UserError(_(
+                "Comanda confirmată %s se anulează doar prin butonul „Anulează comanda”, cu motiv.",
+                order.name,
+            ))
+
+    def _verifica_readucere_la_oferta(self):
+        """R13 – o comandă anulată revine la Ofertă doar prin Manager: ofertele refuzate doar
+        prin „Redeschide oferta” (care golește câmpurile de refuz)."""
+        for order in self.filtered(lambda o: o.state == "cancel"):
+            if order.motiv_refuz_id:
+                raise UserError(_(
+                    "Oferta refuzată %s se redeschide doar de Manager, prin butonul „Redeschide oferta”.",
+                    order.name,
+                ))
+            if not self._este_manager():
+                raise UserError(_(
+                    "Doar Managerul poate readuce la Ofertă comanda anulată %s.", order.name,
+                ))
+
+    def action_deschide_anulare_comanda(self):
+        self.ensure_one()
+        return {
+            "type": "ir.actions.act_window",
+            "name": _("Anulează comanda"),
+            "res_model": "mobila_nord.anulare.comanda.wizard",
+            "view_mode": "form",
+            "target": "new",
+            "context": {"default_comanda_id": self.id},
+        }
 
     def action_redeschide_oferta(self):
         """R13 – redeschiderea unei oferte refuzate: doar Managerul; aceeași etapă."""
