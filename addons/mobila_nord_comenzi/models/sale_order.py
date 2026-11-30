@@ -199,8 +199,8 @@ class SaleOrder(models.Model):
     @api.model
     def web_read_group(self, domain, groupby, aggregates=(), limit=None, offset=0, order=None, **kwargs):
         """Kanbanul „Comenzi mobilă” (context `mobila_nord_tablou`, grupat pe etapă): titlul coloanei
-        arată numărul de comenzi și suma „Rest de plată”, ex. „Producție (3) · 93 300 MDL” (spec. 6.1).
-        Coloanele pliate primesc doar suma (Odoo afișează singur numărul în paranteză).
+        arată suma „Rest de plată”, ex. „Producție · 93 300 MDL”; numărul de comenzi îl adaugă Odoo
+        după titlu, pe toate coloanele: „Producție · 93 300 MDL (3)” (spec. 6.1).
         Doar în kanban (`auto_unfold`): în listă grupurile au deja numărul și totalurile pe coloane."""
         tablou = (
             self.env.context.get("mobila_nord_tablou") and kwargs.get("auto_unfold")
@@ -213,13 +213,8 @@ class SaleOrder(models.Model):
             moneda = self.env.company.currency_id.name
             for grup in rezultat.get("groups", []):
                 etapa = grup.get("etapa_id")
-                if not etapa:
-                    continue
-                suma = f"{fmt_ro(grup.get('rest_de_plata:sum') or 0.0)} {moneda}"
-                # web_read_group scoate „__fold”: o coloană deschisă are „__records”
-                pliata = "__records" not in grup and "__groups" not in grup
-                titlu = f"{etapa[1]} · {suma}" if pliata else f"{etapa[1]} ({grup.get('__count', 0)}) · {suma}"
-                grup["etapa_id"] = (etapa[0], titlu)
+                if etapa:
+                    grup["etapa_id"] = (etapa[0], f"{etapa[1]} · {fmt_ro(grup.get('rest_de_plata:sum') or 0.0)} {moneda}")
         return rezultat
 
     # ------------------------------------------------------------ compute

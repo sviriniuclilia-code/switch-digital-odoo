@@ -7,7 +7,7 @@
 | **Sursa** | Call cu clientul 25.11.2026 + răspunsurile și clarificările clientului 29.11.2026 |
 | **Etapă** | Etapa 1 (pornire în ianuarie 2027) |
 | **Modul propus** | `mobila_nord_comenzi` (specific clientului) |
-| **Stare** | Draft v4.10 – + tablou și import inițial (pasul 4), + foaia de montaj (pasul 3), + reestimare (foaia de montaj, varianta A redusă), + încasări (R11, R12, „Încasează”), + diferențele Odoo 20 (2.1), configurarea companiei, R13 (oferta refuzată, fără ocolire prin „Anulează” / „Transformă în ofertă”), client nou din comandă, R14 (fără factură PF); de validat final cu clientul |
+| **Stare** | Draft v4.11 – criterii de acceptare bifate după pașii 1–4, + tablou și import inițial (pasul 4), + foaia de montaj (pasul 3), + reestimare (foaia de montaj, varianta A redusă), + încasări (R11, R12, „Încasează”), + diferențele Odoo 20 (2.1), configurarea companiei, R13 (oferta refuzată, fără ocolire prin „Anulează” / „Transformă în ofertă”), client nou din comandă, R14 (fără factură PF); de validat final cu clientul |
 
 ---
 
@@ -321,7 +321,7 @@ Toate regulile se aplică **pe server**, deci și la drag-and-drop în kanban, l
 2. **Vedere listă** cu: comandă, client, tip client, etapă, total, achitat, rest de plată, % achitat, termen producție, montator, cu totaluri la subsol și grupare pe etapă.
 3. **Filtre salvate:** „În producție”, „Cu rest de plată”, „Confirmate fără avans 50%”, „Fără contract semnat”, „Producție cu excepție de avans”, „Finalizate cu rest”, „Finalizate de peste 2 ani” (pentru ștergerea manuală a pozelor), „Comenzile mele”, „Montaje săptămâna aceasta”.
 4. **Pivot și grafic:** comenzi și rest de plată pe etapă, tip mobilă și tip client.
-   - Implementare: acțiunea „Comenzi mobilă” are kanban, listă, pivot, grafic și formular. Titlul fiecărei coloane din kanban arată direct numărul de comenzi și suma „Rest de plată”, ex. „Producție (3) · 93 300 MDL”; coloanele pliate arată suma, iar Odoo adaugă numărul în paranteză. În listă, „% achitat” nu are total la subsol (media procentelor ar înșela); „Comenzile mele” e filtrul standard Odoo. Cardul arată responsabilul etapei (Măsurare/Proiect: măsurătorul; Producție și Finalizat: vânzătorul; Montaj: montatorul) și data relevantă (măsurare, termen, montaj, finalizare). Marcaje: „Sub 50% achitat” (doar comenzi confirmate), „Fără contract” (după Măsurare), „Excepție avans”, „Finalizat cu rest”.
+   - Implementare: acțiunea „Comenzi mobilă” are kanban, listă, pivot, grafic și formular. Titlul fiecărei coloane din kanban arată direct suma „Rest de plată”, iar Odoo adaugă după el numărul de comenzi, ex. „Producție · 93 300 MDL (3)” (numărul apare o singură dată, pe toate coloanele, inclusiv cele pliate). În listă, „% achitat” nu are total la subsol (media procentelor ar înșela); „Comenzile mele” e filtrul standard Odoo. Cardul arată responsabilul etapei (Măsurare/Proiect: măsurătorul; Producție și Finalizat: vânzătorul; Montaj: montatorul) și data relevantă (măsurare, termen, montaj, finalizare). Marcaje: „Sub 50% achitat” (doar comenzi confirmate), „Fără contract” (după Măsurare), „Excepție avans”, „Finalizat cu rest”.
    - Kanbanul și tabloul sunt pentru Manager, Vânzări și Contabil. Producția și Montatorul folosesc doar lista „Foi de montaj” (varianta A redusă).
 5. **Formular comandă** (Manager, Vânzări, Contabil) cu file noi:
    - „Măsurare”, „Proiect”, „Contract” (fișiere semnate), „Producție și montaj”;
@@ -402,92 +402,95 @@ Toate regulile se aplică **pe server**, deci și la drag-and-drop în kanban, l
 
 ## 9. Criterii de acceptare
 
+> **Stare la 30.11.2026, după pașii 1–4** (branch `feat/mobila-nord-comenzi`): bifate criteriile acoperite de testele automate ale modulului (155 de teste, toate trec) și verificate manual de Lilia în `mobila_nord_dev`. Rămâne deschis criteriul marcat `[ ]` (vezi nota de la el). Testarea cu clientul (UAT) urmează.
+
 ### Etape și reguli
-- [ ] Când Vânzări creează o comandă nouă, atunci comanda are etapa „Măsurare”, iar măsurătorul implicit e vânzătorul.
-- [ ] Când se deschide meniul „Comenzi mobilă”, atunci apare kanbanul cu toate cele 5 coloane, inclusiv cele fără comenzi.
-- [ ] Când un utilizator încearcă să mute o comandă din Măsurare direct în Producție (buton sau drag-and-drop), atunci mutarea e refuzată (R1).
-- [ ] Când un vânzător fără rol de Manager încearcă să mute o comandă din Proiect înapoi în Măsurare, atunci mutarea e refuzată. Când o face Managerul, atunci reușește și apare în istoric (R2, R9).
-- [ ] Când o comandă în Măsurare nu are dimensiuni sau nicio poză, atunci nu poate trece în Proiect, iar mesajul spune ce lipsește (R3).
-- [ ] Când Vânzări apasă „Confirmă” pe o comandă fără contract semnat încărcat, atunci confirmarea e refuzată. După încărcarea unei poze a contractului de pe telefon, confirmarea reușește (R4).
-- [ ] Când o comandă confirmată de 20 000 MDL are încasat 9 999 MDL, atunci nu poate trece în Producție, iar mesajul arată „achitat 49,99% din minim 50%” și „mai trebuie încasat 1 MDL” (R5).
-- [ ] Când aceeași comandă are încasat 10 000 MDL, atunci poate trece în Producție (R5).
-- [ ] Când o comandă PJ are o factură de avans emisă dar neachitată, atunci nu poate trece în Producție (R5).
-- [ ] Când Managerul încearcă să mute în Producție o comandă sub 50% achitat **fără** excepție aprobată, atunci e refuzat și el (R5).
-- [ ] Când Managerul apasă „Aprobă excepția de avans” pe o comandă confirmată achitată 20%, fără motiv, atunci aprobarea e refuzată. Cu motiv, aprobarea reușește, iar istoricul arată cine, când, motivul și „achitat 20%” (R5, R9).
-- [ ] Când Directorul (cont separat, rol Manager) aprobă excepția de avans, atunci aprobarea reușește și istoricul îl arată pe Director ca aprobator (R5).
-- [ ] Când Managerul aprobă excepția pe o comandă la care el e vânzător, atunci aprobarea reușește și apare în filtrul „Producție cu excepție de avans” după mutare (R5).
-- [ ] Când o comandă are excepția de avans aprobată, atunci poate trece în Producție cu 20% achitat, apare în filtrul „Producție cu excepție de avans”, iar restul de plată rămâne neschimbat (R5).
-- [ ] Când un vânzător fără rol de Manager deschide o comandă sub 50%, atunci nu vede butonul „Aprobă excepția de avans”. Încercarea de a seta excepția prin import sau editare în masă e refuzată (R5).
-- [ ] Când regula R5 e încercată prin import sau modificare în masă, atunci se aplică la fel (R5).
-- [ ] Când o comandă fără montator e mutată din Producție în Montaj, atunci mutarea e refuzată (R6).
-- [ ] Când Montatorul încearcă să mute în Finalizat o comandă cu rest > 0, atunci e refuzat cu mesajul restului de încasat (R7).
-- [ ] Când Managerul mută în Finalizat o comandă cu rest > 0, atunci i se cere motivul. Fără motiv, mutarea e refuzată. Cu motiv, comanda apare ca „Finalizat cu rest”, iar motivul apare în istoric (R7).
-- [ ] Când o comandă cu rest 0 e mutată în Finalizat, atunci `data_finalizare` = data de azi (R7).
-- [ ] Când se salvează o comandă pentru un client fără telefon, atunci salvarea e refuzată. Când se postează o factură către o companie fără IDNO, atunci postarea e refuzată (R10).
+- [x] Când Vânzări creează o comandă nouă, atunci comanda are etapa „Măsurare”, iar măsurătorul implicit e vânzătorul.
+- [x] Când se deschide meniul „Comenzi mobilă”, atunci apare kanbanul cu toate cele 5 coloane, inclusiv cele fără comenzi.
+- [x] Când un utilizator încearcă să mute o comandă din Măsurare direct în Producție (buton sau drag-and-drop), atunci mutarea e refuzată (R1).
+- [x] Când un vânzător fără rol de Manager încearcă să mute o comandă din Proiect înapoi în Măsurare, atunci mutarea e refuzată. Când o face Managerul, atunci reușește și apare în istoric (R2, R9).
+- [x] Când o comandă în Măsurare nu are dimensiuni sau nicio poză, atunci nu poate trece în Proiect, iar mesajul spune ce lipsește (R3).
+- [x] Când Vânzări apasă „Confirmă” pe o comandă fără contract semnat încărcat, atunci confirmarea e refuzată. După încărcarea unei poze a contractului de pe telefon, confirmarea reușește (R4).
+- [x] Când o comandă confirmată de 20 000 MDL are încasat 9 999 MDL, atunci nu poate trece în Producție, iar mesajul arată „achitat 49,99% din minim 50%” și „mai trebuie încasat 1 MDL” (R5).
+- [x] Când aceeași comandă are încasat 10 000 MDL, atunci poate trece în Producție (R5).
+- [x] Când o comandă PJ are o factură de avans emisă dar neachitată, atunci nu poate trece în Producție (R5).
+- [x] Când Managerul încearcă să mute în Producție o comandă sub 50% achitat **fără** excepție aprobată, atunci e refuzat și el (R5).
+- [x] Când Managerul apasă „Aprobă excepția de avans” pe o comandă confirmată achitată 20%, fără motiv, atunci aprobarea e refuzată. Cu motiv, aprobarea reușește, iar istoricul arată cine, când, motivul și „achitat 20%” (R5, R9).
+- [x] Când Directorul (cont separat, rol Manager) aprobă excepția de avans, atunci aprobarea reușește și istoricul îl arată pe Director ca aprobator (R5).
+- [x] Când Managerul aprobă excepția pe o comandă la care el e vânzător, atunci aprobarea reușește și apare în filtrul „Producție cu excepție de avans” după mutare (R5).
+- [x] Când o comandă are excepția de avans aprobată, atunci poate trece în Producție cu 20% achitat, apare în filtrul „Producție cu excepție de avans”, iar restul de plată rămâne neschimbat (R5).
+- [x] Când un vânzător fără rol de Manager deschide o comandă sub 50%, atunci nu vede butonul „Aprobă excepția de avans”. Încercarea de a seta excepția prin import sau editare în masă e refuzată (R5).
+- [x] Când regula R5 e încercată prin import sau modificare în masă, atunci se aplică la fel (R5).
+- [x] Când o comandă fără montator e mutată din Producție în Montaj, atunci mutarea e refuzată (R6).
+- [x] Când Montatorul încearcă să mute în Finalizat o comandă cu rest > 0, atunci e refuzat cu mesajul restului de încasat (R7).
+- [x] Când Managerul mută în Finalizat o comandă cu rest > 0, atunci i se cere motivul. Fără motiv, mutarea e refuzată. Cu motiv, comanda apare ca „Finalizat cu rest”, iar motivul apare în istoric (R7).
+- [x] Când o comandă cu rest 0 e mutată în Finalizat, atunci `data_finalizare` = data de azi (R7).
+- [x] Când se salvează o comandă pentru un client fără telefon, atunci salvarea e refuzată. Când se postează o factură către o companie fără IDNO, atunci postarea e refuzată (R10).
 
 ### Încasări și calcul
-- [ ] Când o comandă e în Măsurare sau Proiect (neconfirmată), atunci butonul „Încasează” nu apare, iar o încasare legată de ea creată din Facturare e refuzată (R11).
-- [ ] Când Vânzări înregistrează cu „Încasează” 5 000 MDL numerar în Numerar – oficiu de la un client PF, cu numărul bonului, pe o comandă confirmată de 20 000 MDL, atunci comanda arată achitat 5 000, rest 15 000, 25%, iar încasarea apare în fila „Încasări” și în istoric (R9, R11).
-- [ ] Când se încearcă o încasare numerar de la un client PF fără număr de bon fiscal, atunci încasarea e refuzată (R11).
-- [ ] Când Contabilul înregistrează în Bancă un transfer de la un client PF fără confirmare de plată atașată, atunci încasarea e refuzată. Cu confirmarea atașată, reușește (R11).
-- [ ] Când se încearcă o încasare mai mare decât restul de plată sau egală cu 0, atunci e refuzată (R11).
-- [ ] Când Contabilul înregistrează plata pe o factură PJ legată de o singură comandă, atunci încasarea se leagă automat de comandă și „Achitat” crește.
-- [ ] Când Contabilul anulează sau readuce la ciornă o încasare, atunci „Achitat” și „Rest de plată” revin la valorile anterioare.
-- [ ] Când se înregistrează o restituire către client legată de comandă, atunci „Achitat” scade cu suma restituită.
+- [x] Când o comandă e în Măsurare sau Proiect (neconfirmată), atunci butonul „Încasează” nu apare, iar o încasare legată de ea creată din Facturare e refuzată (R11).
+- [x] Când Vânzări înregistrează cu „Încasează” 5 000 MDL numerar în Numerar – oficiu de la un client PF, cu numărul bonului, pe o comandă confirmată de 20 000 MDL, atunci comanda arată achitat 5 000, rest 15 000, 25%, iar încasarea apare în fila „Încasări” și în istoric (R9, R11).
+- [x] Când se încearcă o încasare numerar de la un client PF fără număr de bon fiscal, atunci încasarea e refuzată (R11).
+- [x] Când Contabilul înregistrează în Bancă un transfer de la un client PF fără confirmare de plată atașată, atunci încasarea e refuzată. Cu confirmarea atașată, reușește (R11).
+- [x] Când se încearcă o încasare mai mare decât restul de plată sau egală cu 0, atunci e refuzată (R11).
+- [x] Când Contabilul înregistrează plata pe o factură PJ legată de o singură comandă, atunci încasarea se leagă automat de comandă și „Achitat” crește.
+- [x] Când Contabilul anulează sau readuce la ciornă o încasare, atunci „Achitat” și „Rest de plată” revin la valorile anterioare.
+- [x] Când se înregistrează o restituire către client legată de comandă, atunci „Achitat” scade cu suma restituită.
 
 ### Predarea numerarului din teren
-- [ ] Când Montatorul înregistrează o încasare în Numerar – teren, atunci ea apare imediat în „Achitat” pe comandă și în lista „Numerar teren de primit”, cu starea „de primit” (R12).
-- [ ] Când Contabilul apasă „Confirmă primirea” pe această încasare, atunci starea devine „primit”, cu Contabilul și data în câmpurile de confirmare, iar istoricul comenzii arată confirmarea (R9, R12).
-- [ ] Când un vânzător confirmă primirea pentru trei încasări selectate odată, atunci toate trei devin „primit” (R12).
-- [ ] Când un vânzător a încasat el însuși în Numerar – teren și încearcă să-și confirme propria încasare, atunci confirmarea e refuzată (R12).
-- [ ] Când Montatorul sau Producția încearcă să confirme primirea, atunci nu au butonul, iar încercarea prin alte căi e refuzată (R12).
-- [ ] Când un vânzător încearcă să anuleze o confirmare de primire, atunci e refuzat. Când o face Contabilul, atunci reușește și apare în istoric (R12).
+- [x] Când Montatorul înregistrează o încasare în Numerar – teren, atunci ea apare imediat în „Achitat” pe comandă și în lista „Numerar teren de primit”, cu starea „de primit” (R12).
+- [x] Când Contabilul apasă „Confirmă primirea” pe această încasare, atunci starea devine „primit”, cu Contabilul și data în câmpurile de confirmare, iar istoricul comenzii arată confirmarea (R9, R12).
+- [x] Când un vânzător confirmă primirea pentru trei încasări selectate odată, atunci toate trei devin „primit” (R12).
+- [x] Când un vânzător a încasat el însuși în Numerar – teren și încearcă să-și confirme propria încasare, atunci confirmarea e refuzată (R12).
+- [x] Când Montatorul sau Producția încearcă să confirme primirea, atunci nu au butonul, iar încercarea prin alte căi e refuzată (R12).
+- [x] Când un vânzător încearcă să anuleze o confirmare de primire, atunci e refuzat. Când o face Contabilul, atunci reușește și apare în istoric (R12).
 
 ### Tablou
-- [ ] Când Managerul deschide kanbanul, atunci antetul coloanei „Producție” arată numărul de comenzi și suma restului de plată din coloană.
-- [ ] Când Managerul aplică filtrul „În producție” în listă, atunci vede numărul de comenzi și totalul „Rest de plată” la subsol.
-- [ ] Când se deschide pivotul, atunci se vede restul de plată pe etapă, tip mobilă și tip client.
+- [x] Când Managerul deschide kanbanul, atunci antetul coloanei „Producție” arată numărul de comenzi și suma restului de plată din coloană.
+- [x] Când Managerul aplică filtrul „În producție” în listă, atunci vede numărul de comenzi și totalul „Rest de plată” la subsol.
+- [x] Când se deschide pivotul, atunci se vede restul de plată pe etapă, tip mobilă și tip client.
 
 ### Roluri
-- [ ] **Manager:** când Managerul schimbă procentul minim al etapei Producție la 60%, atunci R5 folosește 60%. Niciun alt rol nu poate deschide configurarea etapelor.
-- [ ] **Director:** când Directorul se autentifică, atunci vede toate comenzile, tabloul și sumele și poate aproba excepții de avans și finalizări cu rest.
-- [ ] **Vânzări:** când un utilizator Vânzări creează un client PF și unul PJ, o comandă, face măsurarea (dimensiuni + poze), încarcă contractul, confirmă și încasează, atunci toate acțiunile reușesc. Un vânzător fără rol de Manager nu poate muta o comandă înapoi, nu poate finaliza cu rest și nu poate aproba excepția de avans.
-- [ ] **Contabil:** când Contabilul emite o factură PJ, înregistrează plata, confirmă primirea numerarului din teren și anulează o încasare greșită, atunci acțiunile reușesc. Nu poate muta comenzi între etape.
-- [ ] **Producție:** când un utilizator Producție se autentifică, atunci vede doar foaia de montaj a comenzilor în Producție și Montaj, cu „De încasat”, fără prețuri sau linii de ofertă. Poate seta termenul și montatorul, muta comanda în Montaj și încasa în Numerar – teren. Nu poate alege alt jurnal și nu are acces la meniul Facturare.
-- [ ] **Montator:** când Montatorul se autentifică, atunci vede doar foaia de montaj a comenzilor la care e desemnat, în etapa Montaj, cu „De încasat: X MDL”, fără prețuri sau linii de ofertă. Nu vede comenzile nedesemnate lui.
-- [ ] **Montator:** când Montatorul încasează de pe telefon 15 000 MDL numerar cu număr de bon, atunci încasarea se creează în Numerar – teren, restul devine 0 și poate muta comanda în Finalizat. Nu poate alege alt jurnal și nu poate modifica sau anula încasarea după înregistrare. Nu are acces la meniul Facturare.
+- [x] **Manager:** când Managerul schimbă procentul minim al etapei Producție la 60%, atunci R5 folosește 60%. Niciun alt rol nu poate deschide configurarea etapelor.
+- [x] **Director:** când Directorul se autentifică, atunci vede toate comenzile, tabloul și sumele și poate aproba excepții de avans și finalizări cu rest.
+- [x] **Vânzări:** când un utilizator Vânzări creează un client PF și unul PJ, o comandă, face măsurarea (dimensiuni + poze), încarcă contractul, confirmă și încasează, atunci toate acțiunile reușesc. Un vânzător fără rol de Manager nu poate muta o comandă înapoi, nu poate finaliza cu rest și nu poate aproba excepția de avans.
+- [x] **Contabil:** când Contabilul emite o factură PJ, înregistrează plata, confirmă primirea numerarului din teren și anulează o încasare greșită, atunci acțiunile reușesc. Nu poate muta comenzi între etape.
+- [x] **Producție:** când un utilizator Producție se autentifică, atunci vede doar foaia de montaj a comenzilor în Producție și Montaj, cu „De încasat”, fără prețuri sau linii de ofertă. Poate seta termenul și montatorul, muta comanda în Montaj și încasa în Numerar – teren. Nu poate alege alt jurnal și nu are acces la meniul Facturare.
+- [x] **Montator:** când Montatorul se autentifică, atunci vede doar foaia de montaj a comenzilor la care e desemnat, în etapa Montaj, cu „De încasat: X MDL”, fără prețuri sau linii de ofertă. Nu vede comenzile nedesemnate lui.
+- [x] **Montator:** când Montatorul încasează de pe telefon 15 000 MDL numerar cu număr de bon, atunci încasarea se creează în Numerar – teren, restul devine 0 și poate muta comanda în Finalizat. Nu poate alege alt jurnal și nu poate modifica sau anula încasarea după înregistrare. Nu are acces la meniul Facturare.
 
 ### Contract, interfață
 - [ ] Când Vânzări încarcă de pe telefon (cameră) 3 poze ale unui contract și un PDF din mSign, atunci toate fișierele apar la „Contract semnat” și pot fi deschise de Manager și Contabil.
-- [ ] Când se aplică filtrul „Finalizate de peste 2 ani”, atunci apar doar comenzile cu `data_finalizare` mai veche de 2 ani.
-- [ ] Când se generează PDF-ul ofertei/contractului, atunci e în română, sumele sunt în MDL, fără TVA, iar condiția de avans 50% la semnare apare.
-- [ ] Când se tipărește „Foaia de montaj”, atunci nu conține prețuri sau linii de ofertă.
-- [ ] Când utilizatorii lucrează în Odoo, atunci toate etichetele noi (etape, câmpuri, meniuri, mesaje de eroare) sunt în română.
+  - *Deschis:* încărcarea mai multor fișiere e testată automat, dar nu și de pe un telefon real (cameră) și nici cu un fișier real descărcat din mSign (formatul mSign e încă de verificat, spec. 7.1). De verificat la UAT, pe telefonul vânzătorului.
+- [x] Când se aplică filtrul „Finalizate de peste 2 ani”, atunci apar doar comenzile cu `data_finalizare` mai veche de 2 ani.
+- [x] Când se generează PDF-ul ofertei/contractului, atunci e în română, sumele sunt în MDL, fără TVA, iar condiția de avans 50% la semnare apare.
+- [x] Când se tipărește „Foaia de montaj”, atunci nu conține prețuri sau linii de ofertă.
+- [x] Când utilizatorii lucrează în Odoo, atunci toate etichetele noi (etape, câmpuri, meniuri, mesaje de eroare) sunt în română.
 
 ### Oferta refuzată (R13)
-- [ ] Când Vânzări apasă „Ofertă refuzată” pe o ofertă în Proiect și alege „Preț prea mare”, atunci comanda devine Anulată, rămâne în etapa Proiect, iar motivul, nota, data, autorul și etapa apar în istoric.
-- [ ] Când se încearcă refuzul fără motiv, atunci e refuzat. Când motivul e „Altul” și nota lipsește, atunci e refuzat.
-- [ ] Când comanda e confirmată, atunci butonul „Ofertă refuzată” nu apare, iar refuzul încercat pe altă cale e blocat.
-- [ ] Când Producția sau Montatorul încearcă să refuze o ofertă, atunci sunt refuzați.
-- [ ] Când un vânzător încearcă să redeschidă o ofertă refuzată, atunci e refuzat. Când o face Managerul, atunci comanda revine la Ofertă în aceeași etapă, câmpurile de refuz se golesc, iar motivul vechi rămâne în istoric.
-- [ ] Când se deschide kanbanul implicit, atunci ofertele refuzate nu apar. În „Oferte refuzate”, pivotul arată numărul de refuzuri pe motiv și etapă.
-- [ ] Când se aplică „Refuzate de peste X luni”, atunci apar doar ofertele refuzate de mai mult de X luni (X din setări, implicit 6).
-- [ ] Când Vânzări (sau Managerul) apasă „Transformă în ofertă” pe o ofertă refuzată sau o apelează pe altă cale, atunci e refuzat, iar câmpurile de refuz rămân. Butonul nu apare pe ofertele refuzate. Doar „Redeschide oferta” (Manager) o readuce la Ofertă.
-- [ ] Când Vânzări încearcă să anuleze o comandă confirmată (Producție, cu încasări), atunci e refuzat cu mesaj clar. Când Managerul o anulează prin „Anulează comanda” fără motiv, atunci e refuzat; cu motiv, comanda devine Anulată, iar motivul și autorul apar în istoric.
-- [ ] Când pe o ofertă în Măsurare sau Proiect se încearcă anularea fără „Ofertă refuzată” (buton standard, anulare în masă, apel direct), atunci e refuzat, cu trimitere la „Ofertă refuzată”. Butonul standard „Anulează” nu apare.
+- [x] Când Vânzări apasă „Ofertă refuzată” pe o ofertă în Proiect și alege „Preț prea mare”, atunci comanda devine Anulată, rămâne în etapa Proiect, iar motivul, nota, data, autorul și etapa apar în istoric.
+- [x] Când se încearcă refuzul fără motiv, atunci e refuzat. Când motivul e „Altul” și nota lipsește, atunci e refuzat.
+- [x] Când comanda e confirmată, atunci butonul „Ofertă refuzată” nu apare, iar refuzul încercat pe altă cale e blocat.
+- [x] Când Producția sau Montatorul încearcă să refuze o ofertă, atunci sunt refuzați.
+- [x] Când un vânzător încearcă să redeschidă o ofertă refuzată, atunci e refuzat. Când o face Managerul, atunci comanda revine la Ofertă în aceeași etapă, câmpurile de refuz se golesc, iar motivul vechi rămâne în istoric.
+- [x] Când se deschide kanbanul implicit, atunci ofertele refuzate nu apar. În „Oferte refuzate”, pivotul arată numărul de refuzuri pe motiv și etapă.
+- [x] Când se aplică „Refuzate de peste X luni”, atunci apar doar ofertele refuzate de mai mult de X luni (X din setări, implicit 6).
+- [x] Când Vânzări (sau Managerul) apasă „Transformă în ofertă” pe o ofertă refuzată sau o apelează pe altă cale, atunci e refuzat, iar câmpurile de refuz rămân. Butonul nu apare pe ofertele refuzate. Doar „Redeschide oferta” (Manager) o readuce la Ofertă.
+- [x] Când Vânzări încearcă să anuleze o comandă confirmată (Producție, cu încasări), atunci e refuzat cu mesaj clar. Când Managerul o anulează prin „Anulează comanda” fără motiv, atunci e refuzat; cu motiv, comanda devine Anulată, iar motivul și autorul apar în istoric.
+- [x] Când pe o ofertă în Măsurare sau Proiect se încearcă anularea fără „Ofertă refuzată” (buton standard, anulare în masă, apel direct), atunci e refuzat, cu trimitere la „Ofertă refuzată”. Butonul standard „Anulează” nu apare.
 
 ### Configurare (Odoo 20)
-- [ ] Când Vânzări scrie un nume nou în „Client” pe o comandă, atunci nu se creează un contact gol, ci se deschide fereastra „Client nou”. Fără telefon sau fără Tip client, fereastra nu se salvează. Cu ele, clientul se pune pe comandă și comanda se salvează.
-- [ ] Când comanda e salvată pentru un client fără telefon sau fără Tip client, atunci mesajul spune ce lipsește și la ce client.
-- [ ] Când se creează o factură de avans și apoi factura finală pentru o comandă PJ cu IDNO, atunci ambele se postează în jurnalul de vânzări, în MDL, fără taxe.
-- [ ] Când comanda e a unui client PF, atunci butoanele „Creează factura” nu apar, iar facturarea încercată pe altă cale e refuzată (R14).
-- [ ] Când se deschide lista de taxe, atunci taxele generice (US) sunt arhivate, compania nu are taxe implicite, iar produsele noi nu primesc taxe.
-- [ ] Când se creează o comandă nouă în baza clientului, atunci moneda e MDL, iar „Adresa apartamentului” e vizibilă pentru Manager și Vânzări fără nicio setare manuală.
-- [ ] Când se deschide Vânzări → Setări, atunci „Semnătură online” e dezactivată, iar ofertele noi nu cer semnătură online.
-- [ ] Când Producția sau Montatorul se autentifică, atunci nu au meniul Contacte și nu pot citi contactele clienților.
+- [x] Când Vânzări scrie un nume nou în „Client” pe o comandă, atunci nu se creează un contact gol, ci se deschide fereastra „Client nou”. Fără telefon sau fără Tip client, fereastra nu se salvează. Cu ele, clientul se pune pe comandă și comanda se salvează.
+- [x] Când comanda e salvată pentru un client fără telefon sau fără Tip client, atunci mesajul spune ce lipsește și la ce client.
+- [x] Când se creează o factură de avans și apoi factura finală pentru o comandă PJ cu IDNO, atunci ambele se postează în jurnalul de vânzări, în MDL, fără taxe.
+- [x] Când comanda e a unui client PF, atunci butoanele „Creează factura” nu apar, iar facturarea încercată pe altă cale e refuzată (R14).
+- [x] Când se deschide lista de taxe, atunci taxele generice (US) sunt arhivate, compania nu are taxe implicite, iar produsele noi nu primesc taxe.
+- [x] Când se creează o comandă nouă în baza clientului, atunci moneda e MDL, iar „Adresa apartamentului” e vizibilă pentru Manager și Vânzări fără nicio setare manuală.
+- [x] Când se deschide Vânzări → Setări, atunci „Semnătură online” e dezactivată, iar ofertele noi nu cer semnătură online.
+- [x] Când Producția sau Montatorul se autentifică, atunci nu au meniul Contacte și nu pot citi contactele clienților.
 
 ### Import
-- [ ] Când se importă fișierul-șablon cu comenzile în curs și avansurile încasate, atunci fiecare comandă apare în etapa din fișier, cu „Achitat” și „Rest de plată” corecte, iar încasările istorice apar ca „primite”.
+- [x] Când se importă fișierul-șablon cu comenzile în curs și avansurile încasate, atunci fiecare comandă apare în etapa din fișier, cu „Achitat” și „Rest de plată” corecte, iar încasările istorice apar ca „primite”.
 
 ---
 

@@ -13,7 +13,9 @@
                 </p>
                 <group>
                     <field name="fisier" filename="nume_fisier" readonly="importat"/>
-                    <field name="nume_fisier" invisible="1"/>
+                    <!-- vizibil (nu invisible="1"): altfel nu se reîncarcă după „Verifică fișierul”,
+                         iar câmpul „Fișier Excel” rămâne fără nume -->
+                    <field name="nume_fisier" string="Fișier încărcat" readonly="1" invisible="not nume_fisier"/>
                     <field name="importat" invisible="1"/>
                 </group>
                 <field name="rezultat" invisible="not rezultat" nolabel="1"/>

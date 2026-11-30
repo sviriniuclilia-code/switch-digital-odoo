@@ -96,6 +96,17 @@ class TestImportInitialSablon(MobilaNordCommon):
         c010.with_user(self.utilizatori["andrei.lupu"]).etapa_id = self.etapa["productie"]
         self.assertEqual(c010.etapa_id, self.etapa["productie"])
 
+    def test_numele_fisierului_se_reincarca(self):
+        """Câmpul cu numele fișierului nu e ascuns static: interfața îl reîncarcă după „Verifică fișierul”."""
+        arch = etree.fromstring(self.env["mobila_nord.import.initial.wizard"].with_user(self.admin).get_views(
+            [(False, "form")])["views"]["form"]["arch"])
+        camp = arch.xpath("//field[@name='nume_fisier']")[0]
+        self.assertNotIn(camp.get("invisible"), ("1", "True"))
+        self.assertEqual(arch.xpath("//field[@name='fisier']")[0].get("filename"), "nume_fisier")
+        wizard = self._wizard()
+        wizard.action_verifica()
+        self.assertEqual(wizard.nume_fisier, "sablon.xlsx")
+
     def test_verificarea_nu_salveaza_nimic(self):
         wizard = self._wizard()
         wizard.action_verifica()
@@ -167,10 +178,12 @@ class TestImportInitialSablon(MobilaNordCommon):
         ).web_read_group([("id", "in", comenzi.ids)], ["etapa_id"], auto_unfold=True)
         titluri = {g["etapa_id"][0]: g["etapa_id"][1] for g in rezultat["groups"] if g["etapa_id"]}
         moneda = self.env.company.currency_id.name
-        self.assertEqual(titluri[self.etapa["productie"].id], f"Producție (3) · 93 300 {moneda}")
-        self.assertEqual(titluri[self.etapa["masurare"].id], f"Măsurare (1) · 0 {moneda}")
-        self.assertEqual(titluri[self.etapa["finalizat"].id], f"Finalizat · 3 200 {moneda}",
-                         "coloana pliată: Odoo adaugă singur numărul")
+        # numărul de comenzi îl adaugă Odoo după titlu, pe toate coloanele: nu se repetă în titlu
+        self.assertEqual(titluri[self.etapa["productie"].id], f"Producție · 93 300 {moneda}")
+        self.assertEqual(titluri[self.etapa["masurare"].id], f"Măsurare · 0 {moneda}")
+        self.assertEqual(titluri[self.etapa["finalizat"].id], f"Finalizat · 3 200 {moneda}")
+        numar = {g["etapa_id"][0]: g["__count"] for g in rezultat["groups"] if g["etapa_id"]}
+        self.assertEqual(numar[self.etapa["productie"].id], 3, "numărul pe care îl afișează Odoo")
         # în listă (fără auto_unfold) titlul rămâne numele etapei
         lista = self.env["sale.order"].with_context(mobila_nord_tablou=1).web_read_group(
             [("id", "in", comenzi.ids)], ["etapa_id"])
